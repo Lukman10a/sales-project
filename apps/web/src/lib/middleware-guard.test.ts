@@ -5,6 +5,11 @@ describe("middleware-guard", () => {
   it("allows auth routes without a cookie", () => {
     expect(shouldAllow("/auth/login", false)).toBe(true);
     expect(shouldAllow("/auth/signup", false)).toBe(true);
+    expect(shouldAllow("/sign-in", false)).toBe(true);
+  });
+
+  it("does not treat lookalikes of /sign-in as public", () => {
+    expect(shouldAllow("/sign-in-elsewhere", false)).toBe(false);
   });
 
   it("allows api routes without a cookie", () => {
@@ -19,6 +24,7 @@ describe("middleware-guard", () => {
     expect(shouldAllow("/dashboard", false)).toBe(false);
     expect(shouldAllow("/sales", false)).toBe(false);
     expect(shouldAllow("/inventory", false)).toBe(false);
+    expect(shouldAllow("/home", false)).toBe(false);
   });
 
   it("allows protected routes when the cookie is present", () => {
@@ -29,8 +35,8 @@ describe("middleware-guard", () => {
     // Role/permission enforcement is a client-side concern; the middleware
     // must never decide access based on a forgeable cookie value.
     expect(shouldAllow("/data", true)).toBe(true);
-    expect(shouldAllow("/withdrawals", true)).toBe(true);
-    expect(shouldAllow("/investors", true)).toBe(true);
+    expect(shouldAllow("/reports", true)).toBe(true);
+    expect(shouldAllow("/home", true)).toBe(true);
     expect(shouldAllow("/dashboard", true)).toBe(true);
   });
 

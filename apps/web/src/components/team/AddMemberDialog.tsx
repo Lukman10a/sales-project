@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { TeamMember, TeamRole, Permission } from "@/types/teamTypes";
-import { rolePermissions, permissionDescriptions } from "@/data/team";
+import { rolePermissions, permissionDescriptions } from "@/config/team";
 import type { InviteResult } from "@/contexts/TeamDataContext";
 
 interface AddMemberDialogProps {

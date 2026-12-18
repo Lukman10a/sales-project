@@ -1,6 +1,6 @@
 import type { AppUser } from "@/lib/api/roles";
 import type { Permission } from "@/types/teamTypes";
-import { rolePermissions } from "@/data/team";
+import { rolePermissions } from "@/config/team";
 
 /**
  * Whether a user holds a granular permission. Owners hold every permission;

@@ -1,28 +1,31 @@
-import type { Metadata } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 import "../index.css";
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui-v2/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import ClientProviders from "./providers";
-import LayoutWrapper from "./layout-wrapper";
 import LoadingBar from "@/components/LoadingBar";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const spaceGrotesk = Space_Grotesk({
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const geistMono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-geist-mono",
 });
 
 export const metadata: Metadata = {
-  title: "PrimeStock - Inventory Management Dashboard",
-  description: "Modern sales management system",
-  viewport: {
-    width: "device-width",
-    initialScale: 1,
-    maximumScale: 1,
-    userScalable: false,
-  },
+  title: { default: "LUXA", template: "%s · LUXA" },
+  description:
+    "Sell, track stock and see your profit: the shop system for Nigerian retailers.",
+};
+
+// Pinch-zoom stays on (WCAG 1.4.4); only the width is set.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0c" },
+  ],
 };
 
 export default function RootLayout({
@@ -32,18 +35,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans`}>
+      <body className={`${geist.variable} ${geistMono.variable} font-sans`}>
         <ClientProviders>
           <TooltipProvider>
             <LoadingBar />
             <Toaster />
-            <Sonner />
-            <LayoutWrapper>{children}</LayoutWrapper>
+            {children}
           </TooltipProvider>
         </ClientProviders>
       </body>
     </html>
   );
 }
-
-

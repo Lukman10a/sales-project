@@ -26,6 +26,8 @@ export interface AppUser {
   maxDiscountPercent?: number;
   emailVerified?: boolean;
   verifyBy?: string | null;
+  /** Two-step verification (authenticator app) is on. */
+  twoFactorEnabled?: boolean;
 }
 
 export const INVESTOR_COMING_SOON =
@@ -93,5 +95,6 @@ export function mapAuthUser(backendUser: AuthUser): AppUser {
     maxDiscountPercent: backendUser.maxDiscountPercent,
     emailVerified: backendUser.emailVerified ?? true,
     verifyBy: backendUser.verifyBy ?? null,
+    twoFactorEnabled: backendUser.twoFactorEnabled ?? false,
   };
 }

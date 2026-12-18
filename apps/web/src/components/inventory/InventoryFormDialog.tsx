@@ -8,7 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { InventoryItem } from "@/types/inventoryTypes";
-import { categories } from "@/data/inventory";
+import { categories } from "@/config/categories";
 import { useEffect, useState } from "react";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
 import BasicInfoSection from "./form-sections/BasicInfoSection";

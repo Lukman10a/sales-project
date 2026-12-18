@@ -7,6 +7,7 @@ export const AUTH_COOKIE_NAME = "luxa_csrf";
 export function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname === "/sign-in" ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/api")
   );

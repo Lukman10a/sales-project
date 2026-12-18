@@ -2,9 +2,9 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
+import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { InventoryDataProvider } from "@/contexts/InventoryDataContext";
-import { InvestorDataProvider } from "@/contexts/InvestorDataContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { SalesDataProvider } from "@/contexts/SalesDataContext";
 import { TeamDataProvider } from "@/contexts/TeamDataContext";
@@ -32,6 +32,12 @@ export default function ClientProviders({
   );
 
   return (
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      disableTransitionOnChange
+    >
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <AuthProvider>
@@ -40,7 +46,7 @@ export default function ClientProviders({
               <InventoryDataProvider>
                 <SalesDataProvider>
                   <TeamDataProvider>
-                    <InvestorDataProvider>{children}</InvestorDataProvider>
+                    {children}
                   </TeamDataProvider>
                 </SalesDataProvider>
               </InventoryDataProvider>
@@ -49,6 +55,7 @@ export default function ClientProviders({
         </AuthProvider>
       </LanguageProvider>
     </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

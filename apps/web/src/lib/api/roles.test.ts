@@ -57,7 +57,22 @@ describe("roles", () => {
       avatar: "",
       emailVerified: true,
       verifyBy: null,
+      twoFactorEnabled: false,
     });
+  });
+
+  it("mapAuthUser carries the user's two-step status", () => {
+    const backend: AuthUser = {
+      id: "u1",
+      email: "owner@luxa.com",
+      firstName: "Ada",
+      lastName: "Lovelace",
+      businessName: "LUXA",
+      businessId: "b1",
+      role: "owner",
+      twoFactorEnabled: true,
+    };
+    expect(mapAuthUser(backend).twoFactorEnabled).toBe(true);
   });
 
   it("mapAuthUser maps a backend manager to apprentice with staffRole manager", () => {

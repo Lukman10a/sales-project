@@ -20,7 +20,7 @@ import {
   widgetCatalog,
   defaultQuickActions,
   savedViews,
-} from "@/data/dashboardCustomization";
+} from "@/config/dashboardCustomization";
 import { QuickAction } from "@/types/dashboardCustomizationTypes";
 import { useProfile } from "@/hooks/useProfile";
 

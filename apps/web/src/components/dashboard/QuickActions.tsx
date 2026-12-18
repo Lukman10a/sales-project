@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { actions, apprenticeActions } from "@/data/data";
+import { actions, apprenticeActions } from "@/config/quickActions";
 import { useLanguage } from "@/contexts/LanguageContext";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
