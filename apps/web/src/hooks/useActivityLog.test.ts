@@ -22,7 +22,7 @@ describe("useActivityLog", () => {
     apiMock.get.mockReset();
   });
 
-  it("fetches /team/activity with pagination and maps via adapter", async () => {
+  it("fetches /staff/activity with pagination and maps via adapter", async () => {
     apiMock.get.mockResolvedValue({
       data: [
         {
@@ -44,7 +44,7 @@ describe("useActivityLog", () => {
     });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(apiMock.get).toHaveBeenCalledWith("/team/activity?page=1&limit=20");
+    expect(apiMock.get).toHaveBeenCalledWith("/staff/activity?page=1&limit=20");
     expect(result.current.data?.data[0].userName).toBe("Alice");
     expect(result.current.data?.pagination.total).toBe(1);
   });
@@ -53,6 +53,6 @@ describe("useActivityLog", () => {
     apiMock.get.mockResolvedValue({ data: [], pagination: { page: 2, limit: 20, total: 0, pages: 1 } });
     const { result } = renderHook(() => useActivityLog(2, 20), { wrapper: Wrapper });
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(apiMock.get).toHaveBeenCalledWith("/team/activity?page=2&limit=20");
+    expect(apiMock.get).toHaveBeenCalledWith("/staff/activity?page=2&limit=20");
   });
 });

@@ -14,5 +14,7 @@ import { AnalyticsRepository } from './analytics.repository';
   imports: [TypeOrmModule.forFeature([Sale, SaleItem, InventoryItem])],
   controllers: [AnalyticsController, DashboardController],
   providers: [AnalyticsService, AnalyticsRepository],
+  // Ask LUXA's read-only tools reuse these queries (T42).
+  exports: [AnalyticsService, AnalyticsRepository],
 })
 export class AnalyticsModule {}

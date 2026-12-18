@@ -26,7 +26,7 @@ import {
   TeamStatus,
   Permission,
 } from "@/types/teamTypes";
-import { rolePermissions, permissionDescriptions } from "@/data/team";
+import { rolePermissions, permissionDescriptions } from "@/config/team";
 
 interface EditMemberDialogProps {
   isOpen: boolean;

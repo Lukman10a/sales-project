@@ -1,3 +1,4 @@
+import { AllowWhenReadOnly } from '../billing/billing.decorators';
 import {
   Controller,
   Get,
@@ -20,6 +21,8 @@ import type { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import type { UpdateAvatarDto } from './dto/update-avatar.dto';
 
 @Controller('profile')
+// Account and sign-in stay open when the plan has lapsed (T40).
+@AllowWhenReadOnly()
 @UseGuards(JwtAuthGuard)
 export class ProfileController {
   constructor(private profileService: ProfileService) {}
@@ -60,7 +63,11 @@ export class ProfileController {
     @Body(new ZodValidationPipe(ChangePasswordDtoSchema))
     changePasswordDto: ChangePasswordDto,
   ) {
-    return this.profileService.changePassword(user.id, changePasswordDto);
+    return this.profileService.changePassword(
+      user.id,
+      changePasswordDto,
+      user.sessionId,
+    );
   }
 
   /**

@@ -47,15 +47,6 @@ describe("guardForPath", () => {
       "/reports",
       "/insights",
       "/data",
-      "/withdrawals",
-      "/investors",
-      "/investors/overview",
-      "/investors/inv-1",
-      "/investors/inv-1/edit",
-      "/investors/inv-1/withdrawals",
-      "/investor-dashboard",
-      "/investor-insights",
-      "/investor-profile",
       "/notifications",
       "/profile",
       "/staff-profile",
@@ -79,12 +70,6 @@ describe("canAccessPath", () => {
       "/reports",
       "/insights",
       "/data",
-      "/withdrawals",
-      "/investors",
-      "/investors/overview",
-      "/investor-dashboard",
-      "/investor-insights",
-      "/investor-profile",
       "/notifications",
       "/profile",
       "/settings",
@@ -110,12 +95,6 @@ describe("canAccessPath", () => {
       "/reports",
       "/insights",
       "/data",
-      "/withdrawals",
-      "/investors",
-      "/investors/overview",
-      "/investor-dashboard",
-      "/investor-insights",
-      "/investor-profile",
       "/profile",
     ];
     for (const route of allowed) {
@@ -135,7 +114,6 @@ describe("canAccessPath", () => {
     expect(canAccessPath("/dashboard", salesAssistant)).toBe(false);
     expect(canAccessPath("/team", salesAssistant)).toBe(false);
     expect(canAccessPath("/data", salesAssistant)).toBe(false);
-    expect(canAccessPath("/investors", salesAssistant)).toBe(false);
     expect(canAccessPath("/profile", salesAssistant)).toBe(false);
   });
 
@@ -160,22 +138,20 @@ describe("canAccessPath", () => {
     expect(canAccessPath("/staff-profile", salesAssistant)).toBe(true);
   });
 
-  it("grants an invited investor the investor pages but not owner surfaces", () => {
-    expect(canAccessPath("/investor-dashboard", investor)).toBe(true);
-    expect(canAccessPath("/investor-insights", investor)).toBe(true);
-    expect(canAccessPath("/investor-profile", investor)).toBe(true);
-    expect(canAccessPath("/investors", investor)).toBe(false);
+  it("gives an invited investor no owner or workspace pages (investor screens were removed in T43)", () => {
     expect(canAccessPath("/notifications", investor)).toBe(true);
     expect(canAccessPath("/settings", investor)).toBe(true);
+    expect(canAccessPath("/home", investor)).toBe(true);
     expect(canAccessPath("/dashboard", investor)).toBe(false);
     expect(canAccessPath("/team", investor)).toBe(false);
   });
 
-  it("keeps the investor pages out of reach of other staff roles", () => {
-    expect(canAccessPath("/investor-dashboard", salesAssistant)).toBe(false);
-    expect(canAccessPath("/investor-insights", manager)).toBe(false);
-    expect(canAccessPath("/investor-profile", inventoryStaff)).toBe(false);
+  it("lets every signed-in member onto /home", () => {
+    expect(canAccessPath("/home", owner)).toBe(true);
+    expect(canAccessPath("/home", salesAssistant)).toBe(true);
+    expect(canAccessPath("/home", null)).toBe(false);
   });
+
 
   it("denies every guarded route to an anonymous visitor", () => {
     expect(canAccessPath("/dashboard", null)).toBe(false);
@@ -227,8 +203,8 @@ describe("safeLandingPath", () => {
     expect(safeLandingPath(noPerms)).toBe("/notifications");
   });
 
-  it("sends an invited investor to the investor dashboard", () => {
-    expect(safeLandingPath(investor)).toBe("/investor-dashboard");
+  it("sends an invited investor to notifications", () => {
+    expect(safeLandingPath(investor)).toBe("/notifications");
   });
 
   it("falls back to /auth/login for an anonymous visitor", () => {

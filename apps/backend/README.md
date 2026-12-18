@@ -250,9 +250,14 @@ Validated at boot by `src/config/env.schema.ts`. The app will not start if a req
 | `FRONTEND_URL` | **yes** | – | Web app URL. Also the default CORS origin. |
 | `CORS_ORIGINS` | no | origin of `FRONTEND_URL` | Comma-separated allowlist of exact origins, e.g. `https://luxa.app,https://app.luxa.app`. `*` is not accepted. |
 | `LOG_LEVEL` | no | – | `debug` turns on SQL logging. |
-| `AI_INSIGHTS_ENABLED` | no | `false` | AI narrative layer for insights. |
-| `AI_PROVIDER_API_KEY` / `AI_MODEL` / `AI_BASE_URL` | no | `gpt-4o-mini` model | OpenAI-compatible provider settings. |
-| `AI_INSIGHTS_DIGEST_CRON` | no | `0 7 * * *` | Daily digest schedule. |
+| `AI_INSIGHTS_ENABLED` | no | `false` | Turns on the AI layer: insight narratives and Ask LUXA answers. Off: both use the rule engine only. |
+| `AI_PROVIDER_API_KEY` / `AI_MODEL` / `AI_BASE_URL` | no | `gpt-4o-mini` model | Any OpenAI-compatible chat-completions provider. `AI_BASE_URL` points at a non-OpenAI endpoint; the model must support tool (function) calling for Ask LUXA. |
+| `AI_INSIGHTS_DIGEST_CRON` | no | `0 7 * * *` | Daily digest: stores each business's Ask LUXA brief and sends the top-insight notification. |
+| `AI_MONTHLY_TOKEN_CAP` | no | `200000` | Model tokens one business may use per month on Ask LUXA. Past it, answers come from the rule engine. |
+
+### Ask LUXA (T42)
+
+`POST /assistant/ask { question }` (plans with the AI assistant; 30 questions an hour per business) answers questions about the shop's own data. The model can only call a fixed set of read-only tools (`src/assistant/assistant-tools.ts`): top products, revenue series, sales summary, low stock, expiring items, and, for callers holding `reports.view_profit` / `staff.manage`, profit and staff sales. Tools take only a period; the business always comes from the signed-in caller, and shop data reaches the model only as tool results, never as instructions. Without a provider, past the monthly cap, or on a provider error, the endpoint returns `source: "rules"` with rule-engine insights. `GET /assistant/brief` serves the day's stored digest. Token usage per business and month is in `ai_usage`.
 
 ### HTTP hardening
 

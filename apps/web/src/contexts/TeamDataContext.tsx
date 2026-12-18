@@ -14,6 +14,7 @@ import {
   toTeamMember,
 } from "@/lib/adapters/team.adapter";
 import { toTeamPermissions } from "@/lib/api/payloads";
+import { toBackendRole } from "@/lib/api/access-compat";
 import type { Permission, TeamMember, TeamRole, TeamStatus } from "@/types/teamTypes";
 
 interface TeamInviteData {
@@ -24,8 +25,8 @@ interface TeamInviteData {
   department?: string;
 }
 
-/** The POST /team response. `temporaryPassword` is a one-time plaintext value
- * the owner must share with the invited member; it is never returned again. */
+/** The POST /staff/invites response. The member gets an emailed link (valid
+ * 7 days) and chooses their own password; no password is ever returned. */
 export interface InviteResult {
   id: string;
   email: string;
@@ -33,7 +34,7 @@ export interface InviteResult {
   role: TeamRole;
   status: TeamStatus;
   message: string;
-  temporaryPassword: string;
+  inviteExpiresAt: string;
 }
 
 export interface TeamUpdateData {
@@ -65,7 +66,7 @@ export function TeamDataProvider({ children }: { children: React.ReactNode }) {
 
   const teamQuery = useQuery({
     queryKey: ["team"],
-    queryFn: () => api.get<ApiEnvelope<BackendTeamMember[]>>("/team"),
+    queryFn: () => api.get<ApiEnvelope<BackendTeamMember[]>>("/staff"),
   });
 
   const teamMembers = useMemo(
@@ -75,10 +76,10 @@ export function TeamDataProvider({ children }: { children: React.ReactNode }) {
 
   const inviteMutation = useMutation({
     mutationFn: (member: TeamInviteData) =>
-      api.post<InviteResult>("/team", {
+      api.post<InviteResult>("/staff/invites", {
         email: member.email,
         name: member.name,
-        role: member.role,
+        role: toBackendRole(member.role),
         permissions: toTeamPermissions(member.permissions),
         ...(member.department ? { department: member.department } : {}),
       }),
@@ -87,13 +88,16 @@ export function TeamDataProvider({ children }: { children: React.ReactNode }) {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: TeamUpdateData }) =>
-      api.patch<BackendTeamMember>(`/team/${id}`, updates),
+      api.patch<BackendTeamMember>(`/staff/${id}`, {
+        ...updates,
+        ...(updates.role ? { role: toBackendRole(updates.role) } : {}),
+      }),
     onSuccess: invalidate,
   });
 
   const updatePermissionsMutation = useMutation({
     mutationFn: ({ id, permissions }: { id: string; permissions: Permission[] }) =>
-      api.patch<BackendTeamMember>(`/team/${id}/permissions`, {
+      api.patch<BackendTeamMember>(`/staff/${id}/permissions`, {
         permissions: toTeamPermissions(permissions),
       }),
     onSuccess: invalidate,
@@ -101,7 +105,7 @@ export function TeamDataProvider({ children }: { children: React.ReactNode }) {
 
   const removeMutation = useMutation({
     mutationFn: (id: string) =>
-      api.delete<{ message: string }>(`/team/${id}`),
+      api.delete<{ message: string }>(`/staff/${id}`),
     onSuccess: invalidate,
   });
 

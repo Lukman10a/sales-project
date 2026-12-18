@@ -1,6 +1,10 @@
+import { RateLimitGuard } from '../common/guards/rate-limit.guard';
 import { Test } from '@nestjs/testing';
 import { InsightsController } from './insights.controller';
 import { InsightsService } from './insights.service';
+import { Reflector } from '@nestjs/core';
+import { PlanGuard } from '../billing/plan.guard';
+import { REQUIRES_PLAN_KEY } from '../billing/billing.decorators';
 
 describe('InsightsController', () => {
   let controller: InsightsController;
@@ -15,8 +19,25 @@ describe('InsightsController', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [InsightsController],
       providers: [{ provide: InsightsService, useValue: service }],
-    }).compile();
+    })
+      .overrideGuard(RateLimitGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(PlanGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     controller = moduleRef.get(InsightsController);
+  });
+
+  it('puts the AI assistant behind the Business plan', () => {
+    const reflector = new Reflector();
+    const plan = (name: keyof InsightsController) =>
+      reflector.get<string | undefined>(
+        REQUIRES_PLAN_KEY,
+        Object.getOwnPropertyDescriptor(InsightsController.prototype, name)!
+          .value as () => unknown,
+      );
+    expect(plan('generate')).toBe('ai_assistant');
+    expect(plan('list')).toBeUndefined();
   });
 
   it('delegates list to service with business-scoped user and query', async () => {

@@ -5,6 +5,9 @@ import helmet from 'helmet';
 import { HttpAdapterHost } from '@nestjs/core';
 import { HttpErrorsFilter } from './common/filters/http-errors.filter';
 import { csrfProtection } from './common/http/csrf.middleware';
+import { requestContextMiddleware } from './common/http/request-context';
+
+export const RAW_BODY_PATH = '/billing/paystack/webhook';
 
 /**
  * HTTP hardening shared by `main.ts` and the e2e suite, so tests exercise
@@ -18,6 +21,8 @@ export function configureApp(app: INestApplication): void {
   // so req.ip and secure-cookie checks see the real client.
   express.set('trust proxy', 1);
   express.disable('x-powered-by');
+  // Client ip and user agent for audit records (after trust proxy).
+  app.use(requestContextMiddleware);
 
   app.use(
     helmet({
@@ -29,7 +34,18 @@ export function configureApp(app: INestApplication): void {
     }),
   );
 
-  express.useBodyParser('json', { limit: '1mb' });
+  // The Paystack webhook signature covers the exact bytes sent, so keep
+  // them for that one route (T40).
+  express.useBodyParser('json', {
+    limit: '1mb',
+    verify: (
+      req: { url?: string; rawBody?: Buffer },
+      _res: unknown,
+      buf: Buffer,
+    ) => {
+      if (req.url?.startsWith(RAW_BODY_PATH)) req.rawBody = buf;
+    },
+  });
   express.useBodyParser('urlencoded', { extended: true, limit: '1mb' });
 
   const origins = config.getOrThrow<string[]>('CORS_ORIGINS');

@@ -1,106 +1,180 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&family=Cairo:wght@400;600;700&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * LUXA design tokens (T43). The source of truth for colour is the --lx-*
+ * table below; src/styles/contrast.test.ts reads it and checks WCAG text
+ * contrast in both themes. Tailwind exposes them as page, ink, line, panel,
+ * btn, ghost, chip, stage, brand, good, warn and bad (tailwind.config.ts).
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 4%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 4%;
-    --primary: 240 5.9% 10%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 43 74% 49%;
-    --accent-foreground: 0 0% 100%;
-    --success: 142.1 76.2% 36.3%;
-    --success-foreground: 355.7 100% 97.3%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 5.9% 10%;
-    --radius: 0.5rem;
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 240 10% 3.9%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 240 5.9% 90%;
-    --sidebar-ring: 240 5.9% 10%;
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    --shadow-md:
-      0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
-    --shadow-lg:
-      0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+    /* LUXA tokens (#47), as "R G B" channels for rgb(var(--lx-x) / a). */
+    --lx-bg: 255 255 255; /* #ffffff */
+    --lx-fg: 28 25 23; /* #1c1917 */
+    --lx-muted: 107 100 92; /* #6b645c */
+    --lx-line: 236 231 224; /* #ece7e0 */
+    --lx-line-2: 243 240 235; /* #f3f0eb */
+    --lx-card: 248 246 242; /* #f8f6f2 */
+    --lx-btn: 28 25 23; /* #1c1917 */
+    --lx-btn-fg: 250 250 249; /* #fafaf9 */
+    --lx-ghost: 221 214 204; /* #ddd6cc */
+    --lx-chip: 243 239 233; /* #f3efe9 */
+    --lx-stage: 231 246 248; /* #e7f6f8 */
+    --lx-accent: 12 182 203; /* #0cb6cb */
+    --lx-accent-ink: 14 113 135; /* #0e7187 */
+    --lx-accent-soft: 235 251 253; /* #ebfbfd */
+    --lx-accent-line: 169 238 247; /* #a9eef7 */
+    --lx-good: 4 120 87; /* #047857 */
+    --lx-good-bg: 236 253 245; /* #ecfdf5 */
+    --lx-warn: 180 83 9; /* #b45309 */
+    --lx-warn-bg: 253 245 230; /* #fdf5e6 */
+    --lx-bad: 185 28 28; /* #b91c1c */
+    --lx-bad-bg: 253 238 238; /* #fdeeee */
+    --lx-chart-2: 211 203 192; /* #d3cbc0 */
+
+    /* shadcn variables mapped onto the tokens, so older screens match. */
+    --background: 0.0 0.0% 100.0%;
+    --foreground: 24.0 9.8% 10.0%;
+    --card: 40.0 30.0% 96.1%;
+    --card-foreground: 24.0 9.8% 10.0%;
+    --popover: 0.0 0.0% 100.0%;
+    --popover-foreground: 24.0 9.8% 10.0%;
+    --primary: 24.0 9.8% 10.0%;
+    --primary-foreground: 60.0 9.1% 97.8%;
+    --secondary: 36.0 29.4% 93.3%;
+    --secondary-foreground: 24.0 9.8% 10.0%;
+    --muted: 36.0 29.4% 93.3%;
+    --muted-foreground: 32.0 7.5% 39.0%;
+    --accent: 36.0 29.4% 93.3%;
+    --accent-foreground: 24.0 9.8% 10.0%;
+    --success: 162.9 93.5% 24.3%;
+    --success-foreground: 0.0 0.0% 100.0%;
+    --warning: 26.0 90.5% 37.1%;
+    --warning-foreground: 0.0 0.0% 100.0%;
+    --destructive: 0.0 73.7% 41.8%;
+    --destructive-foreground: 0.0 0.0% 100.0%;
+    --border: 35.0 24.0% 90.2%;
+    --input: 35.3 20.0% 83.3%;
+    --ring: 190.9 81.2% 29.2%;
+    --chart-1: 186.6 88.8% 42.2%;
+    --chart-2: 34.7 17.8% 79.0%;
+    --chart-3: 190.9 81.2% 29.2%;
+    --chart-4: 32.0 7.5% 39.0%;
+    --chart-5: 186.9 83.0% 81.6%;
+    --sidebar-background: 0.0 0.0% 100.0%;
+    --sidebar-foreground: 24.0 9.8% 10.0%;
+    --sidebar-primary: 24.0 9.8% 10.0%;
+    --sidebar-primary-foreground: 60.0 9.1% 97.8%;
+    --sidebar-accent: 36.0 29.4% 93.3%;
+    --sidebar-accent-foreground: 24.0 9.8% 10.0%;
+    --sidebar-border: 35.0 24.0% 90.2%;
+    --sidebar-ring: 190.9 81.2% 29.2%;
+    --radius: 0.625rem;
+    --shadow-float: 0 30px 60px rgb(8 47 53 / 0.12);
+    color-scheme: light;
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 43 74% 49%;
-    --accent-foreground: 0 0% 9%;
-    --success: 142.1 76.2% 36.3%;
-    --success-foreground: 355.7 100% 97.3%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
-    --sidebar-background: 240 10% 3.9%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 0 0% 98%;
-    --sidebar-primary-foreground: 240 5.9% 10%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 240 4.9% 83.9%;
+    /* LUXA tokens (#47), as "R G B" channels for rgb(var(--lx-x) / a). */
+    --lx-bg: 11 11 12; /* #0b0b0c */
+    --lx-fg: 244 244 245; /* #f4f4f5 */
+    --lx-muted: 143 143 150; /* #8f8f96 */
+    --lx-line: 35 35 39; /* #232327 */
+    --lx-line-2: 28 28 32; /* #1c1c20 */
+    --lx-card: 18 18 20; /* #121214 */
+    --lx-btn: 244 244 245; /* #f4f4f5 */
+    --lx-btn-fg: 11 11 12; /* #0b0b0c */
+    --lx-ghost: 58 58 64; /* #3a3a40 */
+    --lx-chip: 34 34 38; /* #222226 */
+    --lx-stage: 13 26 28; /* #0d1a1c */
+    --lx-accent: 18 211 234; /* #12d3ea */
+    --lx-accent-ink: 102 227 242; /* #66e3f2 */
+    --lx-accent-soft: 11 42 47; /* #0b2a2f */
+    --lx-accent-line: 21 94 104; /* #155e68 */
+    --lx-good: 52 211 153; /* #34d399 */
+    --lx-good-bg: 10 42 31; /* #0a2a1f */
+    --lx-warn: 251 191 36; /* #fbbf24 */
+    --lx-warn-bg: 42 32 16; /* #2a2010 */
+    --lx-bad: 248 113 113; /* #f87171 */
+    --lx-bad-bg: 45 20 20; /* #2d1414 */
+    --lx-chart-2: 58 58 64; /* #3a3a40 */
+
+    /* shadcn variables mapped onto the tokens, so older screens match. */
+    --background: 240.0 4.3% 4.5%;
+    --foreground: 240.0 4.8% 95.9%;
+    --card: 240.0 5.3% 7.5%;
+    --card-foreground: 240.0 4.8% 95.9%;
+    --popover: 240.0 4.3% 4.5%;
+    --popover-foreground: 240.0 4.8% 95.9%;
+    --primary: 240.0 4.8% 95.9%;
+    --primary-foreground: 240.0 4.3% 4.5%;
+    --secondary: 240.0 5.6% 14.1%;
+    --secondary-foreground: 240.0 4.8% 95.9%;
+    --muted: 240.0 5.6% 14.1%;
+    --muted-foreground: 240.0 3.2% 57.5%;
+    --accent: 240.0 5.6% 14.1%;
+    --accent-foreground: 240.0 4.8% 95.9%;
+    --success: 158.1 64.4% 51.6%;
+    --success-foreground: 240.0 4.3% 4.5%;
+    --warning: 43.3 96.4% 56.3%;
+    --warning-foreground: 240.0 4.3% 4.5%;
+    --destructive: 0.0 90.6% 70.8%;
+    --destructive-foreground: 240.0 4.3% 4.5%;
+    --border: 240.0 5.4% 14.5%;
+    --input: 240.0 4.9% 23.9%;
+    --ring: 186.4 84.3% 67.5%;
+    --chart-1: 186.4 85.7% 49.4%;
+    --chart-2: 240.0 4.9% 23.9%;
+    --chart-3: 186.4 84.3% 67.5%;
+    --chart-4: 240.0 3.2% 57.5%;
+    --chart-5: 187.2 66.4% 24.5%;
+    --sidebar-background: 240.0 4.3% 4.5%;
+    --sidebar-foreground: 240.0 4.8% 95.9%;
+    --sidebar-primary: 240.0 4.8% 95.9%;
+    --sidebar-primary-foreground: 240.0 4.3% 4.5%;
+    --sidebar-accent: 240.0 5.6% 14.1%;
+    --sidebar-accent-foreground: 240.0 4.8% 95.9%;
+    --sidebar-border: 240.0 5.4% 14.5%;
+    --sidebar-ring: 186.4 84.3% 67.5%;
+    --shadow-float: 0 30px 60px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
   }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-background text-foreground;
-    font-family: "Inter", sans-serif;
+    @apply bg-page text-ink font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
   }
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: "Space Grotesk", sans-serif;
+  /* One visible focus ring for every control (keyboard focus only). */
+  :focus-visible {
+    outline: 2px solid rgb(var(--lx-accent-ink));
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: rgb(var(--lx-accent-line));
+    color: rgb(var(--lx-fg));
   }
 }
 
 @layer utilities {
-  .bg-grid-white {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50' fill='none'%3E%3Cpath stroke='rgba(255, 255, 255, 0.5)' stroke-width='1' d='M50 0L50 50L0 50'/%3E%3C/svg%3E");
+  .tracking-display {
+    letter-spacing: -0.04em;
+  }
+  /* Kept for screens not yet rebuilt (T45–T51). */
+  .glass {
+    @apply bg-background/80 backdrop-blur-md border border-border;
+  }
+  .card-hover {
+    @apply transition-colors duration-200;
   }
   .scrollbar-hide {
     -ms-overflow-style: none;
@@ -109,10 +183,16 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
-  .glass {
-    @apply bg-background/80 backdrop-blur-md border border-border;
-  }
-  .card-hover {
-    @apply transition-all duration-200;
+}
+
+/* Respect the OS "reduce motion" setting everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

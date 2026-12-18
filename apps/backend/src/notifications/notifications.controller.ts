@@ -1,3 +1,4 @@
+import { AllowWhenReadOnly } from '../billing/billing.decorators';
 import {
   Controller,
   Get,
@@ -16,6 +17,8 @@ import { QueryNotificationsDtoSchema } from './dto/query-notifications.dto';
 import type { QueryNotificationsDto } from './dto/query-notifications.dto';
 
 @Controller('notifications')
+// Account and sign-in stay open when the plan has lapsed (T40).
+@AllowWhenReadOnly()
 export class NotificationsController {
   constructor(private notificationsService: NotificationsService) {}
 

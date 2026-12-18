@@ -4,8 +4,6 @@ import {
   JwtAuthGuard,
   PermissionsGuard,
   RequirePermissions,
-  Roles,
-  RolesGuard,
   ZodValidationPipe,
 } from '../common';
 import type { CurrentUserPayload } from '../common';
@@ -13,14 +11,14 @@ import { TeamActivityService } from './team-activity.service';
 import { QueryActivityDtoSchema } from './dto/query-activity.dto';
 import type { QueryActivityDto } from './dto/query-activity.dto';
 
-@Controller('team')
+/** GET /staff/activity. Registered before TeamController's /staff/:id. */
+@Controller('staff')
 export class TeamActivityController {
   constructor(private readonly activityService: TeamActivityService) {}
 
   @Get('activity')
-  @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
-  @Roles('owner', 'manager')
-  @RequirePermissions('view-reports', 'assign-roles')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('staff.manage')
   getActivity(
     @CurrentUser() user: CurrentUserPayload,
     @Query(new ZodValidationPipe(QueryActivityDtoSchema))

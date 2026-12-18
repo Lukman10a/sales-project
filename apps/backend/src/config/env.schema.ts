@@ -21,6 +21,18 @@ const secret = (name: string) =>
       message: `${name} is still a placeholder value; generate one with \`openssl rand -base64 48\``,
     });
 
+/** 32 random bytes, base64 (`openssl rand -base64 32`). Seals secrets at rest. */
+const encryptionKey = z.string({ error: 'ENCRYPTION_KEY is required' }).refine(
+  (v) => {
+    const bytes = Buffer.from(v, 'base64');
+    return bytes.length === 32 && bytes.toString('base64') === v.trim();
+  },
+  {
+    message:
+      'ENCRYPTION_KEY must be 32 bytes, base64-encoded; generate one with `openssl rand -base64 32`',
+  },
+);
+
 const optionalString = z
   .string()
   .optional()
@@ -63,6 +75,7 @@ const schema = z
     JWT_REFRESH_SECRET: secret('JWT_REFRESH_SECRET'),
     JWT_EXPIRES_IN: z.string().default('15m'),
     JWT_REFRESH_EXPIRATION: z.string().default('7d'),
+    ENCRYPTION_KEY: encryptionKey,
 
     DATABASE_URL: optionalString,
     DATABASE_HOST: optionalString,
@@ -87,6 +100,38 @@ const schema = z
         )
         .optional(),
     ),
+
+    /** Redis for jobs, caches and rate limits. Unset: in-process fallbacks. */
+    REDIS_URL: optionalString.pipe(
+      z
+        .string()
+        .regex(
+          /^rediss?:\/\//,
+          'REDIS_URL must start with redis:// or rediss://',
+        )
+        .optional(),
+    ),
+    /** Email through Resend. Unset: previews in development, dropped in production. */
+    RESEND_API_KEY: optionalString,
+    /** Sender, e.g. "LUXA <hello@luxa.app>", on a domain verified in Resend. */
+    EMAIL_FROM: optionalString,
+    /** Development: where emails are written instead of sent. */
+    MAIL_PREVIEW_DIR: optionalString,
+
+    /** Paystack (T40). Unset: billing routes answer 503; trials still run. */
+    PAYSTACK_SECRET_KEY: optionalString,
+    /** Plan codes from the Paystack dashboard (monthly plans). */
+    PAYSTACK_PLAN_STANDARD: optionalString,
+    PAYSTACK_PLAN_BUSINESS: optionalString,
+    /** Monthly prices in kobo, shown to owners and sent to Paystack. */
+    PLAN_STANDARD_KOBO: z.coerce.number().int().positive().default(600_000),
+    PLAN_BUSINESS_KOBO: z.coerce.number().int().positive().default(1_200_000),
+
+    /**
+     * Ask LUXA (T42): model tokens one business may use per month. Past it,
+     * the assistant answers from the rule engine only.
+     */
+    AI_MONTHLY_TOKEN_CAP: z.coerce.number().int().positive().default(200_000),
   })
   .superRefine((env, ctx) => {
     if (
@@ -110,6 +155,29 @@ const schema = z
         message:
           'set DATABASE_URL, or DATABASE_HOST + DATABASE_USERNAME + DATABASE_NAME',
       });
+    }
+
+    if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_FROM'],
+        message: 'EMAIL_FROM is required with RESEND_API_KEY',
+      });
+    }
+
+    if (env.PAYSTACK_SECRET_KEY) {
+      for (const key of [
+        'PAYSTACK_PLAN_STANDARD',
+        'PAYSTACK_PLAN_BUSINESS',
+      ] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required with PAYSTACK_SECRET_KEY`,
+          });
+        }
+      }
     }
 
     if (env.NODE_ENV === 'production' && env.DATABASE_SSL === 'no-verify') {

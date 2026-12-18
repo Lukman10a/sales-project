@@ -1,4 +1,8 @@
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
+
+/** A LUXA colour token with Tailwind opacity support (bg-ink/50). */
+const lx = (name: string) => `rgb(var(--lx-${name}) / <alpha-value>)`;
 
 export default {
   darkMode: ["class"],
@@ -14,10 +18,33 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Space Grotesk', 'sans-serif'],
+        sans: ["var(--font-geist)", "system-ui", "sans-serif"],
+        display: ["var(--font-geist)", "system-ui", "sans-serif"],
+        mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
+      },
+      boxShadow: {
+        float: "var(--shadow-float)",
       },
       colors: {
+        // LUXA tokens (T43). See src/index.css for the values.
+        page: lx("bg"),
+        ink: { DEFAULT: lx("fg"), muted: lx("muted") },
+        line: { DEFAULT: lx("line"), 2: lx("line-2") },
+        panel: lx("card"),
+        btn: { DEFAULT: lx("btn"), fg: lx("btn-fg") },
+        ghost: lx("ghost"),
+        chip: lx("chip"),
+        stage: lx("stage"),
+        brand: {
+          DEFAULT: lx("accent"),
+          ink: lx("accent-ink"),
+          soft: lx("accent-soft"),
+          line: lx("accent-line"),
+        },
+        good: { DEFAULT: lx("good"), bg: lx("good-bg") },
+        warn: { DEFAULT: lx("warn"), bg: lx("warn-bg") },
+        bad: { DEFAULT: lx("bad"), bg: lx("bad-bg") },
+        // shadcn names, mapped onto the same tokens.
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -78,6 +105,8 @@ export default {
         },
       },
       borderRadius: {
+        panel: "12px",
+        control: "10px",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
@@ -118,5 +147,5 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 } satisfies Config;

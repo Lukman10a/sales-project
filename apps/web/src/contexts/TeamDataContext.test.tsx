@@ -28,7 +28,7 @@ const backendMember1: BackendTeamMember = {
   email: "jane@luxa.com",
   role: "manager",
   status: "active",
-  permissions: ["view-products", "record-sales"],
+  permissions: ["sales.record"],
   department: "Sales",
   joinedDate: "2026-08-01T00:00:00.000Z",
   createdAt: "2026-08-01T00:00:00.000Z",
@@ -40,9 +40,9 @@ const backendMember2: BackendTeamMember = {
   userId: "u2",
   name: "John Smith",
   email: "john@luxa.com",
-  role: "inventory",
+  role: "cashier",
   status: "invited",
-  permissions: ["view-inventory"],
+  permissions: [],
   joinedDate: "2026-08-02T00:00:00.000Z",
   createdAt: "2026-08-02T00:00:00.000Z",
   updatedAt: "2026-08-02T00:00:00.000Z",
@@ -72,7 +72,7 @@ function Harness() {
     updatePermissions,
     removeMember,
   } = useTeamData();
-  const [invitePassword, setInvitePassword] = useState("");
+  const [inviteExpiry, setInviteExpiry] = useState("");
 
   return (
     <div>
@@ -84,11 +84,11 @@ function Harness() {
       <span data-testid="permissions">
         {teamMembers.map((m) => m.permissions.join("|")).join(",")}
       </span>
-      <span data-testid="invite-password">{invitePassword}</span>
+      <span data-testid="invite-expiry">{inviteExpiry}</span>
       <button
         onClick={() =>
           inviteMember(newInvite)
-            .then((result) => setInvitePassword(result.temporaryPassword))
+            .then((result) => setInviteExpiry(result.inviteExpiresAt))
             .catch(() => {})
         }
       >
@@ -100,7 +100,9 @@ function Harness() {
         update
       </button>
       <button
-        onClick={() => updatePermissions("m1", ["view-inventory", "view-out-of-stock"])}
+        onClick={() =>
+          updatePermissions("m1", ["view-inventory", "edit-inventory", "view-out-of-stock"])
+        }
       >
         updatePermissions
       </button>
@@ -138,10 +140,10 @@ describe("TeamDataContext", () => {
 
   afterEach(() => cleanup());
 
-  it("loads members from GET /team, adapting email and joinedDate", async () => {
+  it("loads members from GET /staff, adapting email and joinedDate", async () => {
     renderContext(<Harness />);
 
-    expect(apiMock.get).toHaveBeenCalledWith("/team");
+    expect(apiMock.get).toHaveBeenCalledWith("/staff");
     await waitFor(() =>
       expect(screen.getByTestId("names").textContent).toContain("Jane Doe"),
     );
@@ -149,11 +151,11 @@ describe("TeamDataContext", () => {
       "jane@luxa.com,john@luxa.com",
     );
     expect(screen.getByTestId("permissions").textContent).toBe(
-      "view-products|record-sales,view-inventory",
+      "view-products|view-inventory|record-sales|view-sales-history,view-products|view-inventory",
     );
   });
 
-  it("inviteMember posts to /team, silently stripping deprecated aliases", async () => {
+  it("inviteMember posts to /staff/invites with backend role and permission names", async () => {
     apiMock.post.mockResolvedValue({ id: "m3", message: "Invitation sent" });
     renderContext(<Harness />);
     await waitFor(() =>
@@ -164,12 +166,12 @@ describe("TeamDataContext", () => {
 
     await waitFor(() =>
       expect(apiMock.post).toHaveBeenCalledWith(
-        "/team",
+        "/staff/invites",
         expect.objectContaining({
           email: "ada@luxa.com",
           name: "Ada Lovelace",
-          role: "checkout",
-          permissions: ["view-products"],
+          role: "cashier",
+          permissions: ["sales.record"],
           department: "Sales",
         }),
       ),
@@ -184,15 +186,15 @@ describe("TeamDataContext", () => {
     expect(body.status).toBeUndefined();
   });
 
-  it("inviteMember resolves with the one-time temporary password", async () => {
+  it("inviteMember resolves with when the emailed link expires", async () => {
     apiMock.post.mockResolvedValue({
       id: "m3",
       email: "ada@luxa.com",
       name: "Ada Lovelace",
       role: "checkout",
       status: "invited",
-      message: "Invitation created",
-      temporaryPassword: "a1b2c3d4e5f60718",
+      message: "Invitation sent",
+      inviteExpiresAt: "2026-12-25T10:00:00.000Z",
     });
     renderContext(<Harness />);
     await waitFor(() =>
@@ -202,13 +204,13 @@ describe("TeamDataContext", () => {
     fireEvent.click(screen.getByText("invite"));
 
     await waitFor(() =>
-      expect(screen.getByTestId("invite-password").textContent).toBe(
-        "a1b2c3d4e5f60718",
+      expect(screen.getByTestId("invite-expiry").textContent).toBe(
+        "2026-12-25T10:00:00.000Z",
       ),
     );
   });
 
-  it("updateMember patches /team/:id", async () => {
+  it("updateMember patches /staff/:id", async () => {
     apiMock.patch.mockResolvedValue({ id: "m1" });
     renderContext(<Harness />);
     await waitFor(() =>
@@ -218,14 +220,14 @@ describe("TeamDataContext", () => {
     fireEvent.click(screen.getByText("update"));
 
     await waitFor(() =>
-      expect(apiMock.patch).toHaveBeenCalledWith("/team/m1", {
-        role: "checkout",
+      expect(apiMock.patch).toHaveBeenCalledWith("/staff/m1", {
+        role: "cashier",
         status: "active",
       }),
     );
   });
 
-  it("updatePermissions patches /team/:id/permissions with aliases stripped", async () => {
+  it("updatePermissions patches /staff/:id/permissions with backend names", async () => {
     apiMock.patch.mockResolvedValue({ id: "m1" });
     renderContext(<Harness />);
     await waitFor(() =>
@@ -235,13 +237,13 @@ describe("TeamDataContext", () => {
     fireEvent.click(screen.getByText("updatePermissions"));
 
     await waitFor(() =>
-      expect(apiMock.patch).toHaveBeenCalledWith("/team/m1/permissions", {
-        permissions: ["view-inventory"],
+      expect(apiMock.patch).toHaveBeenCalledWith("/staff/m1/permissions", {
+        permissions: ["products.restock"],
       }),
     );
   });
 
-  it("removeMember calls DELETE /team/:id", async () => {
+  it("removeMember calls DELETE /staff/:id", async () => {
     apiMock.delete.mockResolvedValue({ message: "removed" });
     renderContext(<Harness />);
     await waitFor(() =>
@@ -251,7 +253,7 @@ describe("TeamDataContext", () => {
     fireEvent.click(screen.getByText("remove"));
 
     await waitFor(() =>
-      expect(apiMock.delete).toHaveBeenCalledWith("/team/m2"),
+      expect(apiMock.delete).toHaveBeenCalledWith("/staff/m2"),
     );
   });
 
