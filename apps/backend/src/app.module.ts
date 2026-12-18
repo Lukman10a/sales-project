@@ -15,6 +15,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { TeamModule } from './team/team.module';
 import { ReportsModule } from './reports/reports.module';
 import { InsightsModule } from './insights/insights.module';
+import { AssistantModule } from './assistant/assistant.module';
 import { getDatabaseConfig } from './database/database.config';
 import { configModuleOptions } from './config/config.options';
 import { MailModule } from './mail/mail.module';
@@ -52,6 +53,7 @@ import { BillingModule } from './billing/billing.module';
     TeamModule,
     ReportsModule,
     InsightsModule,
+    AssistantModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -25,6 +25,8 @@ import { Expense } from '../entities/expense.entity';
 import { Subscription } from '../entities/subscription.entity';
 import { Invoice } from '../entities/invoice.entity';
 import { BillingEvent } from '../entities/billing-event.entity';
+import { AssistantBrief } from '../entities/assistant-brief.entity';
+import { AiUsage } from '../entities/ai-usage.entity';
 
 export const ENTITIES = [
   User,
@@ -49,6 +51,8 @@ export const ENTITIES = [
   Subscription,
   Invoice,
   BillingEvent,
+  AssistantBrief,
+  AiUsage,
 ];
 
 /** Compiled (.js) or ts-node (.ts) migrations, wherever this file runs from. */

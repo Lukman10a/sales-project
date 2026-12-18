@@ -12,6 +12,7 @@ describe('InsightsDigestService', () => {
     findAllBusinessIds: jest.Mock;
   };
   let notificationsService: { create: jest.Mock };
+  let briefs: { forToday: jest.Mock };
 
   beforeEach(() => {
     insightsService = { list: jest.fn() };
@@ -20,12 +21,14 @@ describe('InsightsDigestService', () => {
       findAllBusinessIds: jest.fn().mockResolvedValue(['b1']),
     };
     notificationsService = { create: jest.fn().mockResolvedValue({}) };
+    briefs = { forToday: jest.fn().mockResolvedValue({}) };
 
     service = new InsightsDigestService(
       insightsService as unknown as InsightsService,
       notificationsRepository as unknown as NotificationsRepository,
       notificationsService as unknown as NotificationsService,
       new JobRegistry(),
+      briefs as never,
     );
   });
 
@@ -36,6 +39,7 @@ describe('InsightsDigestService', () => {
       notificationsRepository as unknown as NotificationsRepository,
       notificationsService as unknown as NotificationsService,
       jobs,
+      briefs as never,
     );
     s.onModuleInit();
     const run = jest.spyOn(s, 'handleDigest').mockResolvedValue();
@@ -166,5 +170,31 @@ describe('InsightsDigestService', () => {
       { businessId: 'b2' },
       expect.anything(),
     );
+  });
+
+  it("stores each business's daily brief, even when there is nothing to notify", async () => {
+    insightsService.list.mockResolvedValue([]);
+    await service.handleDigest();
+    expect(briefs.forToday).toHaveBeenCalledWith('b1');
+    expect(notificationsService.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps notifying when a brief cannot be stored', async () => {
+    briefs.forToday.mockRejectedValue(new Error('db down'));
+    insightsService.list.mockResolvedValue([
+      {
+        id: 'restock:p1',
+        type: 'restock',
+        priority: 'high',
+        title: 'Restock Widget',
+        description: 'Widget low',
+        impact: '',
+        action: '',
+        metrics: [],
+      },
+    ]);
+    notificationsRepository.findAiInsightRecipients.mockResolvedValue(['u1']);
+    await service.handleDigest();
+    expect(notificationsService.create).toHaveBeenCalled();
   });
 });

@@ -5,6 +5,12 @@ import {
   NoopInsightProvider,
   OpenAiCompatibleInsightProvider,
 } from './insight-llm.provider';
+import {
+  AI_CHAT_CLIENT,
+  AI_CHAT_MODEL,
+  chatClientFrom,
+  type ChatClient,
+} from './chat-client';
 
 @Module({
   providers: [
@@ -22,7 +28,23 @@ import {
       },
       inject: [ConfigService],
     },
+    {
+      // Ask LUXA's tool-calling client (T42), from the same AI_* settings.
+      provide: AI_CHAT_CLIENT,
+      useFactory: (config: ConfigService) =>
+        chatClientFrom(
+          config,
+          (options) => new OpenAI(options) as unknown as ChatClient,
+        ),
+      inject: [ConfigService],
+    },
+    {
+      provide: AI_CHAT_MODEL,
+      useFactory: (config: ConfigService) =>
+        config.get<string>('AI_MODEL') ?? 'gpt-4o-mini',
+      inject: [ConfigService],
+    },
   ],
-  exports: ['INSIGHT_LLM_PROVIDER'],
+  exports: ['INSIGHT_LLM_PROVIDER', AI_CHAT_CLIENT, AI_CHAT_MODEL],
 })
 export class InsightLlmModule {}

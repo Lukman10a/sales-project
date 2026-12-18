@@ -1,18 +1,26 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { JobRegistry } from '../../jobs/job-registry';
 import { InsightsService } from '../insights.service';
 import { selectTopAiInsight } from '../insight.types';
 import { NotificationsRepository } from '../../notifications/notifications.repository';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { BriefService } from './brief.service';
 
-/** Daily AI digest notification: a `digest` job, scheduled at 07:00 Lagos. */
+/**
+ * The daily digest, a `digest` job at 07:00 Lagos: stores each business's
+ * Ask LUXA brief for the day (T42) and notifies opted-in owners and managers
+ * of the top insight.
+ */
 @Injectable()
 export class InsightsDigestService implements OnModuleInit {
+  private readonly logger = new Logger(InsightsDigestService.name);
+
   constructor(
     private readonly insightsService: InsightsService,
     private readonly notificationsRepository: NotificationsRepository,
     private readonly notificationsService: NotificationsService,
     private readonly jobs: JobRegistry,
+    private readonly briefs: BriefService,
   ) {}
 
   onModuleInit(): void {
@@ -27,6 +35,14 @@ export class InsightsDigestService implements OnModuleInit {
   async handleDigest(): Promise<void> {
     const businessIds = await this.notificationsRepository.findAllBusinessIds();
     for (const businessId of businessIds) {
+      // A failed brief only means it is built on first request instead.
+      await this.briefs
+        .forToday(businessId)
+        .catch((err: unknown) =>
+          this.logger.warn(
+            `Could not store the brief for ${businessId}: ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
       const insights = await this.insightsService.list(
         { businessId },
         { limit: 10 },

@@ -126,6 +126,12 @@ const schema = z
     /** Monthly prices in kobo, shown to owners and sent to Paystack. */
     PLAN_STANDARD_KOBO: z.coerce.number().int().positive().default(600_000),
     PLAN_BUSINESS_KOBO: z.coerce.number().int().positive().default(1_200_000),
+
+    /**
+     * Ask LUXA (T42): model tokens one business may use per month. Past it,
+     * the assistant answers from the rule engine only.
+     */
+    AI_MONTHLY_TOKEN_CAP: z.coerce.number().int().positive().default(200_000),
   })
   .superRefine((env, ctx) => {
     if (

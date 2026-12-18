@@ -9,6 +9,8 @@ import { InsightsService } from './insights.service';
 import { InsightRepository } from './insight.repository';
 import { InsightLlmModule } from './ai/insight-llm.module';
 import { InsightsDigestService } from './ai/insights-digest.service';
+import { BriefService } from './ai/brief.service';
+import { BriefRepository } from './ai/brief.repository';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
@@ -18,6 +20,13 @@ import { NotificationsModule } from '../notifications/notifications.module';
     NotificationsModule,
   ],
   controllers: [InsightsController],
-  providers: [InsightsService, InsightRepository, InsightsDigestService],
+  providers: [
+    InsightsService,
+    InsightRepository,
+    InsightsDigestService,
+    BriefService,
+    BriefRepository,
+  ],
+  exports: [InsightsService, BriefService, InsightLlmModule],
 })
 export class InsightsModule {}

@@ -53,5 +53,16 @@ export const AI_RULE: RateLimitRule = {
   key: 'business',
 };
 
+/**
+ * Ask LUXA questions per business (T42). Only plans with the AI assistant
+ * (Business, and the trial) reach this route, so it is the per-plan limit.
+ */
+export const ASSISTANT_RULE: RateLimitRule = {
+  name: 'assistant',
+  limit: 30,
+  windowMs: 60 * MINUTE,
+  key: 'business',
+};
+
 export const RateLimit = (...rules: RateLimitRule[]) =>
   SetMetadata(RATE_LIMIT_RULES, rules);
