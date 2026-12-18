@@ -22,6 +22,9 @@ import { ReceiptCounter } from '../entities/receipt-counter.entity';
 import { Category } from '../entities/category.entity';
 import { StockMovement } from '../entities/stock-movement.entity';
 import { Expense } from '../entities/expense.entity';
+import { Subscription } from '../entities/subscription.entity';
+import { Invoice } from '../entities/invoice.entity';
+import { BillingEvent } from '../entities/billing-event.entity';
 
 export const ENTITIES = [
   User,
@@ -43,6 +46,9 @@ export const ENTITIES = [
   Category,
   StockMovement,
   Expense,
+  Subscription,
+  Invoice,
+  BillingEvent,
 ];
 
 /** Compiled (.js) or ts-node (.ts) migrations, wherever this file runs from. */

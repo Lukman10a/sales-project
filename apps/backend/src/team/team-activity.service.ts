@@ -52,6 +52,10 @@ const LABELS: Record<AuditAction, [action: string, entity: string]> = {
   'two_factor.requirement_changed': ['Changed 2-Step Rule', 'security'],
   'session.revoked': ['Signed Out Device', 'security'],
   'session.revoked_all': ['Signed Out Everywhere', 'security'],
+  'billing.checkout_started': ['Started Checkout', 'billing'],
+  'billing.payment_succeeded': ['Payment Received', 'billing'],
+  'billing.payment_failed': ['Payment Failed', 'billing'],
+  'billing.subscription_changed': ['Plan Changed', 'billing'],
 };
 
 const naira = (n: unknown) => `₦${Number(n ?? 0).toLocaleString()}`;

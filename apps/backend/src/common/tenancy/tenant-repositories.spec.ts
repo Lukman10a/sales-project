@@ -26,6 +26,17 @@ const IDENTITY_REPOSITORIES = new Set([
 const CROSS_TENANT_METHODS = new Set([
   // The scheduled digest visits every tenant in turn.
   'NotificationsRepository.findAllBusinessIds',
+  // Paystack webhooks arrive with no business: these find it (T40).
+  'BillingRepository.findByCustomerCode',
+  'BillingRepository.findBySubscriptionCode',
+  // Paystack references are unique across all businesses.
+  'BillingRepository.findInvoice',
+  // The received-event log, written before the business is known.
+  'BillingRepository.recordEvent',
+  'BillingRepository.findEvent',
+  'BillingRepository.markProcessed',
+  // The nightly billing sweep visits every subscription in turn.
+  'BillingRepository.findChangeable',
 ]);
 
 const ALWAYS_ALLOWED = new Set(['transaction']);

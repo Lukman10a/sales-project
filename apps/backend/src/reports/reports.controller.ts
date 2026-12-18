@@ -1,3 +1,4 @@
+import { AllowWhenReadOnly } from '../billing/billing.decorators';
 import {
   Controller,
   Get,
@@ -30,9 +31,10 @@ export class ReportsController {
   /**
    * Generate a report and persist its snapshot
    * POST /reports
-   * Requires: reports.view_profit
+   * Requires: reports.view_profit. Open when read-only: this is the export.
    */
   @Post()
+  @AllowWhenReadOnly()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('reports.view_profit')
   @HttpCode(201)

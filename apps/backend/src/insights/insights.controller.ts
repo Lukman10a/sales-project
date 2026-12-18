@@ -1,3 +1,5 @@
+import { PlanGuard } from '../billing/plan.guard';
+import { RequiresPlan } from '../billing/billing.decorators';
 import { Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import {
   CurrentUser,
@@ -19,7 +21,8 @@ export class InsightsController {
 
   @Post('generate')
   // RateLimitGuard again after JwtAuthGuard: the AI rule counts per business.
-  @UseGuards(JwtAuthGuard, PermissionsGuard, RateLimitGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard, PlanGuard, RateLimitGuard)
+  @RequiresPlan('ai_assistant')
   @RateLimit(AI_RULE)
   @RequirePermissions('reports.view_profit')
   generate(

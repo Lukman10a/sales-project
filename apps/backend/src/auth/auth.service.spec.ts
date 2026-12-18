@@ -25,6 +25,7 @@ describe('AuthService', () => {
     save: jest.Mock<Promise<User>, [User]>;
   };
   let audit: { record: jest.Mock };
+  let billing: { startTrial: jest.Mock };
   let principals: {
     resolve: jest.Mock<Promise<Principal | null>, [string, string]>;
     invalidate: jest.Mock;
@@ -149,6 +150,7 @@ describe('AuthService', () => {
       accountLocked: jest.fn(),
     };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
+    billing = { startTrial: jest.fn().mockResolvedValue(undefined) };
     service = new AuthService(
       audit as never,
       { run: <T>(fn: () => Promise<T>) => fn() } as never,
@@ -159,6 +161,7 @@ describe('AuthService', () => {
       accountService as never,
       twoFactorService as never,
       principals as never,
+      billing as never,
     );
   });
 
@@ -208,6 +211,7 @@ describe('AuthService', () => {
         }),
       );
       expect(bcrypt.hash).toHaveBeenCalledWith(dto.password, 12);
+      expect(billing.startTrial).toHaveBeenCalledWith('u1');
       expect(accountService.sendVerificationInBackground).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'u1', emailVerifiedAt: null }),
       );

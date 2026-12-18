@@ -22,6 +22,7 @@ import { RedisModule } from './common/redis/redis.module';
 import { JobsModule } from './jobs/jobs.module';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { AuditModule } from './audit/audit.module';
+import { BillingModule } from './billing/billing.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { AuditModule } from './audit/audit.module';
     RateLimitModule,
     MailModule,
     AuditModule,
+    BillingModule,
     AuthModule,
     ProfileModule,
     InventoryModule,

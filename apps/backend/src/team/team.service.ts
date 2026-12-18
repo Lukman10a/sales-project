@@ -17,6 +17,7 @@ import type { TeamMemberUpdateData } from './team.repository';
 import { UsersRepository } from '../auth/users.repository';
 import { PrincipalService } from '../auth/principal.service';
 import { AuditService } from '../audit/audit.service';
+import { BillingService } from '../billing/billing.service';
 import { MAILER, type Mailer } from '../mail/mailer';
 import { staffInviteMail } from '../mail/templates';
 import type { AuditAction } from '../entities/audit-event.entity';
@@ -58,6 +59,7 @@ export class TeamService {
     private audit: AuditService,
     @Inject(MAILER) private mailer: Mailer,
     config: ConfigService,
+    private billing: BillingService,
   ) {
     this.frontendUrl = config.getOrThrow<string>('FRONTEND_URL');
   }
@@ -89,6 +91,7 @@ export class TeamService {
     const maxDiscountPercent =
       inviteDto.maxDiscountPercent ?? preset.maxDiscountPercent;
     this.assertMayGrant(actor, permissions, maxDiscountPercent);
+    await this.billing.assertSeatAvailable(actor.businessId);
 
     const existing = await this.usersRepository.findByEmail(inviteDto.email);
     if (existing) {
@@ -198,6 +201,14 @@ export class TeamService {
       data.maxDiscountPercent = preset.maxDiscountPercent;
     }
     if (updateDto.status) data.status = updateDto.status;
+    // Bringing a deactivated member back takes a seat again.
+    if (
+      member.status === 'inactive' &&
+      data.status &&
+      data.status !== 'inactive'
+    ) {
+      await this.billing.assertSeatAvailable(actor.businessId);
+    }
     if (updateDto.department !== undefined) {
       data.department = updateDto.department;
     }

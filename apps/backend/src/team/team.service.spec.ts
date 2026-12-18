@@ -1,4 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
+import type { BillingService } from '../billing/billing.service';
 import { RecordingMailer } from '../mail/mailer';
 import {
   BadRequestException,
@@ -23,6 +24,7 @@ jest.mock('bcrypt', () => ({
 describe('TeamService', () => {
   let mailer: RecordingMailer;
   let audit: { record: jest.Mock };
+  let billing: { assertSeatAvailable: jest.Mock };
   let service: TeamService;
   let teamRepository: {
     transaction: jest.Mock;
@@ -117,6 +119,7 @@ describe('TeamService', () => {
     );
 
     audit = { record: jest.fn().mockResolvedValue(undefined) };
+    billing = { assertSeatAvailable: jest.fn().mockResolvedValue(undefined) };
     mailer = new RecordingMailer();
     service = new TeamService(
       teamRepository as unknown as TeamRepository,
@@ -125,6 +128,7 @@ describe('TeamService', () => {
       audit as unknown as AuditService,
       mailer,
       { getOrThrow: () => 'https://app.luxa.app' } as unknown as ConfigService,
+      billing as unknown as BillingService,
     );
   });
 
@@ -171,6 +175,15 @@ describe('TeamService', () => {
       usersRepository.findByEmail.mockResolvedValue({ id: 'other' });
       await expect(service.inviteMember(owner, dto)).rejects.toThrow();
       expect(mailer.sent).toHaveLength(0);
+    });
+
+    it('checks the plan has a seat before inviting', async () => {
+      billing.assertSeatAvailable.mockRejectedValue(new ForbiddenException());
+      await expect(service.inviteMember(owner, dto)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(billing.assertSeatAvailable).toHaveBeenCalledWith('b1');
+      expect(teamRepository.createUser).not.toHaveBeenCalled();
     });
 
     it('refuses an email that already has an account', async () => {
@@ -273,6 +286,18 @@ describe('TeamService', () => {
         status: 'inactive',
       });
       expect(principals.invalidate).toHaveBeenCalledWith('u2');
+    });
+
+    it('checks for a seat only when bringing a member back', async () => {
+      await service.updateMember(owner, 'm1', { status: 'inactive' });
+      expect(billing.assertSeatAvailable).not.toHaveBeenCalled();
+
+      teamRepository.findById.mockResolvedValue({
+        ...member(),
+        status: 'inactive',
+      });
+      await service.updateMember(owner, 'm1', { status: 'active' });
+      expect(billing.assertSeatAvailable).toHaveBeenCalledWith('b1');
     });
 
     it('leaves the login alone for a department change', async () => {

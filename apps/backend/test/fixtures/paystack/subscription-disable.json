@@ -1,0 +1,27 @@
+{
+  "event": "subscription.disable",
+  "data": {
+    "domain": "test",
+    "status": "complete",
+    "subscription_code": "{{subscription}}",
+    "email_token": "d7gofp6yppn3qz7",
+    "amount": 600000,
+    "cron_expression": "0 0 23 * *",
+    "next_payment_date": "2026-12-23T00:00:00.000Z",
+    "open_invoice": null,
+    "plan": {
+      "name": "LUXA Standard",
+      "plan_code": "PLN_std_test",
+      "amount": 600000,
+      "interval": "monthly"
+    },
+    "authorization": {
+      "last4": "4081"
+    },
+    "customer": {
+      "email": "{{email}}",
+      "customer_code": "{{customer}}"
+    },
+    "created_at": "2026-11-23T10:05:02.000Z"
+  }
+}

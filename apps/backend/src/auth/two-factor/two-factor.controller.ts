@@ -1,3 +1,4 @@
+import { AllowWhenReadOnly } from '../../billing/billing.decorators';
 import {
   Body,
   Controller,
@@ -38,6 +39,8 @@ const clientContext = (req: Request): ClientContext => ({
  * itself is POST /auth/2fa/verify on AuthController, which sets the cookies.
  */
 @Controller('auth/2fa')
+// Account and sign-in stay open when the plan has lapsed (T40).
+@AllowWhenReadOnly()
 @UseGuards(JwtAuthGuard)
 export class TwoFactorController {
   constructor(private readonly twoFactor: TwoFactorService) {}

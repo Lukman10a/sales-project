@@ -1,0 +1,57 @@
+{
+  "event": "charge.success",
+  "data": {
+    "id": "{{id}}",
+    "domain": "test",
+    "status": "success",
+    "reference": "{{reference}}",
+    "amount": 600000,
+    "message": null,
+    "gateway_response": "Successful",
+    "paid_at": "2026-11-23T10:05:00.000Z",
+    "created_at": "2026-11-23T10:04:10.000Z",
+    "channel": "card",
+    "currency": "NGN",
+    "ip_address": "41.58.1.1",
+    "metadata": {
+      "businessId": "{{businessId}}",
+      "plan": "standard"
+    },
+    "fees": 10000,
+    "customer": {
+      "id": 84312,
+      "first_name": null,
+      "last_name": null,
+      "email": "{{email}}",
+      "customer_code": "{{customer}}",
+      "phone": null,
+      "metadata": null,
+      "risk_action": "default"
+    },
+    "authorization": {
+      "authorization_code": "AUTH_8dfhjjdt",
+      "bin": "408408",
+      "last4": "4081",
+      "exp_month": "12",
+      "exp_year": "2030",
+      "channel": "card",
+      "card_type": "visa ",
+      "bank": "TEST BANK",
+      "country_code": "NG",
+      "brand": "visa",
+      "reusable": true,
+      "signature": "SIG_yEXu7dLBeqG0kU7g95Ke"
+    },
+    "plan": {
+      "id": 1716,
+      "name": "LUXA Standard",
+      "plan_code": "PLN_std_test",
+      "description": null,
+      "amount": 600000,
+      "interval": "monthly",
+      "send_invoices": true,
+      "send_sms": true,
+      "currency": "NGN"
+    }
+  }
+}

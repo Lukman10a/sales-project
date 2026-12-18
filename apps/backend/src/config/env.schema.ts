@@ -117,6 +117,15 @@ const schema = z
     EMAIL_FROM: optionalString,
     /** Development: where emails are written instead of sent. */
     MAIL_PREVIEW_DIR: optionalString,
+
+    /** Paystack (T40). Unset: billing routes answer 503; trials still run. */
+    PAYSTACK_SECRET_KEY: optionalString,
+    /** Plan codes from the Paystack dashboard (monthly plans). */
+    PAYSTACK_PLAN_STANDARD: optionalString,
+    PAYSTACK_PLAN_BUSINESS: optionalString,
+    /** Monthly prices in kobo, shown to owners and sent to Paystack. */
+    PLAN_STANDARD_KOBO: z.coerce.number().int().positive().default(600_000),
+    PLAN_BUSINESS_KOBO: z.coerce.number().int().positive().default(1_200_000),
   })
   .superRefine((env, ctx) => {
     if (
@@ -148,6 +157,21 @@ const schema = z
         path: ['EMAIL_FROM'],
         message: 'EMAIL_FROM is required with RESEND_API_KEY',
       });
+    }
+
+    if (env.PAYSTACK_SECRET_KEY) {
+      for (const key of [
+        'PAYSTACK_PLAN_STANDARD',
+        'PAYSTACK_PLAN_BUSINESS',
+      ] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required with PAYSTACK_SECRET_KEY`,
+          });
+        }
+      }
     }
 
     if (env.NODE_ENV === 'production' && env.DATABASE_SSL === 'no-verify') {

@@ -1,3 +1,4 @@
+import { AllowWhenReadOnly } from '../billing/billing.decorators';
 import {
   Body,
   Controller,
@@ -55,6 +56,8 @@ const clientContext = (req: Request): ClientContext => ({
  * returned in a response body, so none is reachable from page scripts.
  */
 @Controller('auth')
+// Account and sign-in stay open when the plan has lapsed (T40).
+@AllowWhenReadOnly()
 export class AuthController {
   private readonly cookies: CookieSettings;
 

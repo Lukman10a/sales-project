@@ -34,6 +34,10 @@ export const AUDIT_ACTIONS = [
   'two_factor.requirement_changed',
   'session.revoked',
   'session.revoked_all',
+  'billing.checkout_started',
+  'billing.payment_succeeded',
+  'billing.payment_failed',
+  'billing.subscription_changed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -13,6 +13,7 @@ import { LoginDto } from './dto/login.dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { SessionsService, type ClientContext } from './sessions.service';
 import { AccountService } from './account.service';
+import { BillingService } from '../billing/billing.service';
 import {
   burnPasswordCheck,
   hashPassword,
@@ -72,6 +73,7 @@ export class AuthService {
     private accountService: AccountService,
     private twoFactorService: TwoFactorService,
     private principals: PrincipalService,
+    private billing: BillingService,
   ) {}
 
   async register(registerDto: RegisterDto, ctx: ClientContext = {}) {
@@ -105,6 +107,8 @@ export class AuthService {
     // Owner accounts act as their own tenant
     user.businessId = user.id;
     await this.usersRepository.save(user);
+    // Every business starts on the 14-day trial with everything (T40).
+    await this.billing.startTrial(user.id);
     this.accountService.sendVerificationInBackground(user);
 
     return {
