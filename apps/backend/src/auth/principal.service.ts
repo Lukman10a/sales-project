@@ -35,7 +35,7 @@ export class PrincipalService {
     if (cached) return cached.businessId === businessId ? cached : null;
 
     const user = await this.users.findById(userId);
-    if (!user || user.status === 'inactive') return null;
+    if (!user || user.status !== 'active') return null;
     if ((user.businessId ?? user.id) !== businessId) return null;
 
     const principal = await this.build(user, businessId);
@@ -72,7 +72,8 @@ export class PrincipalService {
       businessId,
       user.id,
     );
-    if (!member || member.status === 'inactive') {
+    // Pending invitees and removed or deactivated members may not act.
+    if (!member || member.status !== 'active' || member.removedAt) {
       return null;
     }
     return {

@@ -36,9 +36,13 @@ describe('TeamService', () => {
     findById: jest.Mock;
     updateMember: jest.Mock;
     updateUser: jest.Mock;
-    removeMember: jest.Mock;
+    findByUser: jest.Mock;
+    daySales: jest.Mock;
+    deleteInvited: jest.Mock;
   };
-  let usersRepository: { findByEmail: jest.Mock };
+  let usersRepository: { findByEmail: jest.Mock; findById: jest.Mock };
+  let tokens: { issue: jest.Mock; revoke: jest.Mock };
+  let sessions: { list: jest.Mock; revokeOne: jest.Mock; revokeAll: jest.Mock };
   let principals: { invalidate: jest.Mock };
 
   const owner = {
@@ -110,9 +114,25 @@ describe('TeamService', () => {
           Promise.resolve({ ...m, ...data }),
       ),
       updateUser: jest.fn(),
-      removeMember: jest.fn(),
+      findByUser: jest.fn().mockResolvedValue(null),
+      daySales: jest.fn().mockResolvedValue(new Map()),
+      deleteInvited: jest.fn(),
     };
-    usersRepository = { findByEmail: jest.fn().mockResolvedValue(null) };
+    usersRepository = {
+      findByEmail: jest.fn().mockResolvedValue(null),
+      findById: jest
+        .fn()
+        .mockResolvedValue({ id: 'u2', email: 'staff@luxa.com' }),
+    };
+    tokens = {
+      issue: jest.fn().mockResolvedValue('invite-token-123'),
+      revoke: jest.fn().mockResolvedValue(undefined),
+    };
+    sessions = {
+      list: jest.fn().mockResolvedValue([{ id: 's1' }]),
+      revokeOne: jest.fn().mockResolvedValue(undefined),
+      revokeAll: jest.fn().mockResolvedValue(2),
+    };
     principals = { invalidate: jest.fn() };
     (bcrypt.hash as jest.Mock).mockImplementation(
       (value: string) => `hashed:${value}`,
@@ -129,21 +149,42 @@ describe('TeamService', () => {
       mailer,
       { getOrThrow: () => 'https://app.luxa.app' } as unknown as ConfigService,
       billing as unknown as BillingService,
+      tokens as never,
+      sessions as never,
     );
   });
 
   afterEach(() => jest.clearAllMocks());
 
   describe('list and findOne', () => {
-    it('lists the business members', async () => {
+    it("lists the business members with today's sales", async () => {
+      teamRepository.list.mockResolvedValue({
+        data: [
+          { id: 'm1', userId: 'u2' },
+          { id: 'm2', userId: 'u3' },
+        ],
+        pagination: { page: 1, limit: 20, total: 2, pages: 1 },
+      });
+      teamRepository.daySales.mockResolvedValue(
+        new Map([['u2', { count: 3, total: 4500 }]]),
+      );
       const query: QueryTeamDto = { page: 1, limit: 20, role: 'manager' };
-      await service.list(owner, query);
+      const result = await service.list(owner, query);
       expect(teamRepository.list).toHaveBeenCalledWith('b1', {
         page: 1,
         limit: 20,
         role: 'manager',
         status: undefined,
       });
+      expect(teamRepository.daySales).toHaveBeenCalledWith(
+        'b1',
+        ['u2', 'u3'],
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      );
+      expect(result.data).toEqual([
+        { id: 'm1', userId: 'u2', todaySales: { count: 3, total: 4500 } },
+        { id: 'm2', userId: 'u3', todaySales: { count: 0, total: 0 } },
+      ]);
     });
 
     it('throws NotFoundException for a member of another business', async () => {
@@ -156,19 +197,26 @@ describe('TeamService', () => {
   });
 
   describe('inviteMember', () => {
-    it('emails the new member a sign-in link, never the password', async () => {
+    it('emails a 7-day accept link and returns no password', async () => {
       const result = await service.inviteMember(
         { ...owner, name: 'Ada Obi' },
         dto,
       );
 
+      expect(tokens.issue).toHaveBeenCalledWith(
+        'u2',
+        'staff_invite',
+        7 * 24 * 60 * 60_000,
+      );
       expect(mailer.sent).toHaveLength(1);
       const [mail] = mailer.sent;
       expect(mail).toMatchObject({ to: result.email, kind: 'staff-invite' });
-      expect(mail.text).toContain('Ada Obi added you to LUXA');
-      expect(mail.text).toContain('https://app.luxa.app/auth/login');
-      expect(mail.text).not.toContain(result.temporaryPassword);
-      expect(mail.html).not.toContain(result.temporaryPassword);
+      expect(mail.text).toContain('Ada Obi invited you');
+      expect(mail.text).toContain(
+        'https://app.luxa.app/auth/accept-invite?token=invite-token-123',
+      );
+      expect(Object.keys(result).some((k) => /password/i.test(k))).toBe(false);
+      expect(result.inviteExpiresAt).toBeInstanceOf(Date);
     });
 
     it('sends nothing when the invite fails', async () => {
@@ -235,15 +283,51 @@ describe('TeamService', () => {
       );
     });
 
-    it('returns the temporary password once and stores only its hash', async () => {
-      const result = await service.inviteMember(owner, dto);
-      expect(result.temporaryPassword).toMatch(/^[0-9a-f]{16}$/);
+    it('stores the hash of a random password nobody is ever told', async () => {
+      await service.inviteMember(owner, dto);
+      const [secret] = (bcrypt.hash as jest.Mock).mock.calls[0] as [string];
+      expect(secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(teamRepository.createUser).toHaveBeenCalledWith(
         'b1',
         expect.anything(),
-        expect.objectContaining({
-          password: `hashed:${result.temporaryPassword}`,
-        }),
+        expect.objectContaining({ password: `hashed:${secret}` }),
+      );
+      expect(JSON.stringify(mailer.sent)).not.toContain(secret);
+    });
+
+    it('reopens the row of a member who was removed earlier', async () => {
+      usersRepository.findByEmail.mockResolvedValue({
+        id: 'u2',
+        businessId: 'b1',
+      });
+      teamRepository.findByUser.mockResolvedValue({
+        ...member(),
+        status: 'inactive',
+        removedAt: new Date(),
+      });
+      const result = await service.inviteMember(owner, dto);
+      expect(teamRepository.createUser).not.toHaveBeenCalled();
+      expect(teamRepository.updateUser).toHaveBeenCalledWith(
+        'b1',
+        'u2',
+        expect.objectContaining({ status: 'invited' }),
+      );
+      expect(teamRepository.updateMember).toHaveBeenCalledWith(
+        'b1',
+        expect.objectContaining({ id: 'm1' }),
+        expect.objectContaining({ status: 'invited', removedAt: null }),
+      );
+      expect(result).toMatchObject({ id: 'm1', status: 'invited' });
+    });
+
+    it('refuses an email that belongs to a current member', async () => {
+      usersRepository.findByEmail.mockResolvedValue({
+        id: 'u2',
+        businessId: 'b1',
+      });
+      teamRepository.findByUser.mockResolvedValue(member());
+      await expect(service.inviteMember(owner, dto)).rejects.toBeInstanceOf(
+        BadRequestException,
       );
     });
 
@@ -358,15 +442,111 @@ describe('TeamService', () => {
   });
 
   describe('removeMember', () => {
-    it('removes the member and ends their access', async () => {
+    it('keeps the row, ends every session and frees the seat', async () => {
       await expect(service.removeMember(owner, 'm1')).resolves.toEqual({
         message: 'Team member removed successfully',
       });
-      expect(teamRepository.removeMember).toHaveBeenCalledWith(
+      expect(teamRepository.updateMember).toHaveBeenCalledWith(
+        'b1',
+        expect.objectContaining({ id: 'm1' }),
+        { status: 'inactive', removedAt: expect.any(Date) as Date },
+      );
+      expect(teamRepository.updateUser).toHaveBeenCalledWith('b1', 'u2', {
+        status: 'inactive',
+      });
+      expect(sessions.revokeAll).toHaveBeenCalledWith('u2');
+      expect(tokens.revoke).toHaveBeenCalledWith('u2', 'staff_invite');
+      expect(principals.invalidate).toHaveBeenCalledWith('u2');
+    });
+
+    it('does not let anyone remove themselves', async () => {
+      teamRepository.findById.mockResolvedValue({ ...member(), userId: 'u1' });
+      await expect(service.removeMember(owner, 'm1')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(sessions.revokeAll).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('pending invites', () => {
+    const pending = () => ({ ...member(), status: 'invited' });
+
+    it('resends with a fresh link', async () => {
+      teamRepository.findById.mockResolvedValue(pending());
+      const result = await service.resendInvite(owner, 'm1');
+      expect(tokens.issue).toHaveBeenCalledWith(
+        'u2',
+        'staff_invite',
+        7 * 24 * 60 * 60_000,
+      );
+      expect(mailer.sent).toHaveLength(1);
+      expect(result.inviteExpiresAt).toBeInstanceOf(Date);
+      expect((audit.record.mock.lastCall as unknown[])[0]).toMatchObject({
+        action: 'staff.invite_resent',
+      });
+    });
+
+    it('cancels: the link dies and the rows go', async () => {
+      teamRepository.findById.mockResolvedValue(pending());
+      await service.cancelInvite(owner, 'm1');
+      expect(tokens.revoke).toHaveBeenCalledWith('u2', 'staff_invite');
+      expect(teamRepository.deleteInvited).toHaveBeenCalledWith(
         'b1',
         expect.objectContaining({ id: 'm1' }),
       );
-      expect(principals.invalidate).toHaveBeenCalledWith('u2');
+      expect((audit.record.mock.lastCall as unknown[])[0]).toMatchObject({
+        action: 'staff.invite_cancelled',
+      });
+    });
+
+    it('refuses to resend or cancel for someone who already joined', async () => {
+      await expect(service.resendInvite(owner, 'm1')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(service.cancelInvite(owner, 'm1')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(teamRepository.deleteInvited).not.toHaveBeenCalled();
+    });
+
+    it('will not activate an invitee by hand', async () => {
+      teamRepository.findById.mockResolvedValue(pending());
+      await expect(
+        service.updateMember(owner, 'm1', { status: 'active' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      // Nor push a joined member back to pending.
+      teamRepository.findById.mockResolvedValue(member());
+      await expect(
+        service.updateMember(owner, 'm1', { status: 'invited' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('sessions', () => {
+    it("lists the member's devices", async () => {
+      await expect(service.listSessions(owner, 'm1')).resolves.toEqual([
+        { id: 's1' },
+      ]);
+      expect(sessions.list).toHaveBeenCalledWith('u2');
+    });
+
+    it('signs out one device, audited', async () => {
+      await service.revokeSession(owner, 'm1', 's1');
+      expect(sessions.revokeOne).toHaveBeenCalledWith('u2', 's1');
+      expect((audit.record.mock.lastCall as unknown[])[0]).toMatchObject({
+        action: 'session.revoked',
+        entityId: 'm1',
+      });
+    });
+
+    it('signs out everywhere, audited', async () => {
+      await expect(service.revokeAllSessions(owner, 'm1')).resolves.toEqual({
+        revoked: 2,
+      });
+      expect(sessions.revokeAll).toHaveBeenCalledWith('u2');
+      expect((audit.record.mock.lastCall as unknown[])[0]).toMatchObject({
+        action: 'session.revoked_all',
+      });
     });
   });
 
@@ -374,7 +554,7 @@ describe('TeamService', () => {
     const lastEvent = () =>
       (audit.record.mock.lastCall as unknown[])[0] as Record<string, unknown>;
 
-    it('records an invitation without the temporary password', async () => {
+    it('records an invitation without any password', async () => {
       await service.inviteMember(owner, dto);
       expect(audit.record).toHaveBeenCalledTimes(1);
       expect(lastEvent()).toMatchObject({
@@ -383,7 +563,7 @@ describe('TeamService', () => {
         entityType: 'team_member',
         after: { role: 'cashier', permissions: ['sales.record'] },
       });
-      expect(JSON.stringify(lastEvent())).not.toMatch(/temporaryPassword/);
+      expect(JSON.stringify(lastEvent())).not.toMatch(/password/i);
     });
 
     it.each([

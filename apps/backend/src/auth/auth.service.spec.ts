@@ -26,6 +26,8 @@ describe('AuthService', () => {
   };
   let audit: { record: jest.Mock };
   let billing: { startTrial: jest.Mock };
+  let tokens: { consume: jest.Mock };
+  let members: { findByBusinessAndUser: jest.Mock; save: jest.Mock };
   let principals: {
     resolve: jest.Mock<Promise<Principal | null>, [string, string]>;
     invalidate: jest.Mock;
@@ -151,6 +153,11 @@ describe('AuthService', () => {
     };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
     billing = { startTrial: jest.fn().mockResolvedValue(undefined) };
+    tokens = { consume: jest.fn() };
+    members = {
+      findByBusinessAndUser: jest.fn().mockResolvedValue(null),
+      save: jest.fn((m: unknown) => Promise.resolve(m)),
+    };
     service = new AuthService(
       audit as never,
       { run: <T>(fn: () => Promise<T>) => fn() } as never,
@@ -162,6 +169,8 @@ describe('AuthService', () => {
       twoFactorService as never,
       principals as never,
       billing as never,
+      tokens as never,
+      members as never,
     );
   });
 
@@ -739,6 +748,89 @@ describe('AuthService', () => {
       await expect(
         service.verifyTwoFactor('challenge', '123456'),
       ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+  describe('acceptInvite', () => {
+    const invitee = () =>
+      freshUser({
+        id: 'u2',
+        email: 'bola@luxa.test',
+        businessId: 'u1',
+        role: 'cashier',
+        status: 'invited',
+        password: 'unusable-hash',
+        emailVerifiedAt: null,
+      });
+    const pending = () => ({
+      id: 'm2',
+      businessId: 'u1',
+      userId: 'u2',
+      name: 'Bola',
+      role: 'cashier',
+      status: 'invited',
+      removedAt: null,
+    });
+
+    it('sets name and password, activates the member and signs them in', async () => {
+      const user = invitee();
+      const member = pending();
+      tokens.consume.mockResolvedValue('u2');
+      usersRepository.findById.mockResolvedValue(user);
+      members.findByBusinessAndUser.mockResolvedValue(member);
+
+      const result = await service.acceptInvite(
+        'raw-token',
+        '  Bola   Ade ',
+        'Correct-Horse-42',
+        { ip: '1.2.3.4' },
+      );
+
+      expect(tokens.consume).toHaveBeenCalledWith('raw-token', 'staff_invite');
+      expect(user).toMatchObject({
+        firstName: 'Bola',
+        lastName: 'Ade',
+        status: 'active',
+        password: 'hashed-password',
+      });
+      expect(user.emailVerifiedAt).toBeInstanceOf(Date);
+      expect(member).toMatchObject({ name: 'Bola Ade', status: 'active' });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'staff.joined',
+          businessId: 'u1',
+          entityId: 'm2',
+        }),
+      );
+      expect(sessionsService.start).toHaveBeenCalled();
+      expect(result.session.accessToken).toBe('signed-token');
+      expect(JSON.stringify(result.user)).not.toMatch(/password/i);
+    });
+
+    it('refuses a used, expired or unknown link with one message', async () => {
+      tokens.consume.mockRejectedValue(new BadRequestException('x'));
+      await expect(
+        service.acceptInvite('bad', 'Bola', 'Correct-Horse-42'),
+      ).rejects.toThrow('This invite link is invalid or has expired');
+      expect(sessionsService.start).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an already active account', { status: 'active' }, {}],
+      ['a removed member', {}, { removedAt: new Date() }],
+      ['a cancelled invite', {}, null],
+    ])('refuses %s', async (_label, userPatch, memberPatch) => {
+      tokens.consume.mockResolvedValue('u2');
+      usersRepository.findById.mockResolvedValue({
+        ...invitee(),
+        ...userPatch,
+      } as User);
+      members.findByBusinessAndUser.mockResolvedValue(
+        memberPatch === null ? null : { ...pending(), ...memberPatch },
+      );
+      await expect(
+        service.acceptInvite('raw', 'Bola', 'Correct-Horse-42'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(usersRepository.save).not.toHaveBeenCalled();
     });
   });
 });

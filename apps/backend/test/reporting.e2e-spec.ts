@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import type { Mailer, MailMessage } from '../src/mail/mailer';
+import { InboxMailer, STAFF_PASSWORD, inviteToken } from './invites';
 import { businessDay } from '../src/common/time/business-day';
 import { addDays } from '../src/reporting/periods';
 import { ReportingRepository } from '../src/reporting/reporting.repository';
@@ -35,12 +35,6 @@ const cookieHeader = (jar: Jar) =>
     .map(([k, v]) => `${k}=${v}`)
     .join('; ');
 
-class NullMailer implements Mailer {
-  send(_message: MailMessage) {
-    return Promise.resolve();
-  }
-}
-
 /** Every key anywhere in a JSON value. */
 function keysOf(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(keysOf);
@@ -53,6 +47,7 @@ function keysOf(value: unknown): string[] {
 suite('Reports v2 (e2e, real Postgres)', () => {
   jest.setTimeout(60_000);
   let app: INestApplication<App>;
+  const mailer = new InboxMailer();
   let db: DataSource;
   let seq = 0;
   let ipSeq = 0;
@@ -72,7 +67,7 @@ suite('Reports v2 (e2e, real Postgres)', () => {
     /* eslint-enable @typescript-eslint/no-require-imports */
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MAILER)
-      .useValue(new NullMailer())
+      .useValue(mailer)
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -115,13 +110,17 @@ suite('Reports v2 (e2e, real Postgres)', () => {
   }
 
   async function cashierOf(jar: Jar) {
-    const invite = body<{ email: string; temporaryPassword: string }>(
-      await call('POST', '/team', jar)
+    const invite = body<{ email: string }>(
+      await call('POST', '/staff/invites', jar)
         .send({ email: email(), name: 'Kemi Cashier', role: 'cashier' })
         .expect(201),
     );
-    const res = await call('POST', '/auth/login', {})
-      .send({ email: invite.email, password: invite.temporaryPassword })
+    const res = await call('POST', '/staff/invites/accept', {})
+      .send({
+        token: inviteToken(mailer, invite.email),
+        name: 'Kemi Cashier',
+        password: STAFF_PASSWORD,
+      })
       .expect(200);
     return cookiesOf(res);
   }

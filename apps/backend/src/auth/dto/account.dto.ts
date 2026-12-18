@@ -13,3 +13,13 @@ export const ResetPasswordDtoSchema = z
   .object({ token, password: newPasswordSchema })
   .strict();
 export type ResetPasswordDto = z.infer<typeof ResetPasswordDtoSchema>;
+
+/** POST /staff/invites/accept: the invitee's own name and password (T41). */
+export const AcceptInviteDtoSchema = z
+  .object({
+    token,
+    name: z.string().trim().min(1).max(200),
+    password: newPasswordSchema,
+  })
+  .strict();
+export type AcceptInviteDto = z.infer<typeof AcceptInviteDtoSchema>;

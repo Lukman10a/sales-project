@@ -325,11 +325,11 @@ suite('Billing (e2e, real Postgres)', () => {
     await invalidate(a.id);
 
     for (let i = 0; i < 5; i++) {
-      await call('POST', '/team', a.jar)
+      await call('POST', '/staff/invites', a.jar)
         .send({ email: email(), name: `Staff ${i}`, role: 'cashier' })
         .expect(201);
     }
-    const sixth = await call('POST', '/team', a.jar)
+    const sixth = await call('POST', '/staff/invites', a.jar)
       .send({ email: email(), name: 'One Too Many', role: 'cashier' })
       .expect(403);
     expect(sixth.body).toMatchObject({ code: 'seat_limit', limit: 5 });

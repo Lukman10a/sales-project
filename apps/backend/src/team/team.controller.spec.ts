@@ -15,6 +15,11 @@ describe('TeamController', () => {
     updateMember: jest.Mock;
     removeMember: jest.Mock;
     updatePermissions: jest.Mock;
+    resendInvite: jest.Mock;
+    cancelInvite: jest.Mock;
+    listSessions: jest.Mock;
+    revokeSession: jest.Mock;
+    revokeAllSessions: jest.Mock;
   };
 
   const currentUser = {
@@ -35,6 +40,15 @@ describe('TeamController', () => {
       updateMember: jest.fn(),
       removeMember: jest.fn(),
       updatePermissions: jest.fn(),
+      resendInvite: jest.fn().mockResolvedValue({ message: 'Invitation sent' }),
+      cancelInvite: jest
+        .fn()
+        .mockResolvedValue({ message: 'Invitation cancelled' }),
+      listSessions: jest.fn().mockResolvedValue([{ id: 's1' }]),
+      revokeSession: jest
+        .fn()
+        .mockResolvedValue({ message: 'Device signed out' }),
+      revokeAllSessions: jest.fn().mockResolvedValue({ revoked: 2 }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -121,5 +135,42 @@ describe('TeamController', () => {
       message: 'Team member removed successfully',
     });
     expect(teamService.removeMember).toHaveBeenCalledWith(currentUser, 'm1');
+  });
+
+  it('serves everything under /staff, invites under /staff/invites', () => {
+    expect(Reflect.getMetadata('path', TeamController)).toBe('staff');
+    const pathOf = (name: keyof TeamController) =>
+      Reflect.getMetadata(
+        'path',
+        Object.getOwnPropertyDescriptor(TeamController.prototype, name)
+          ?.value as object,
+      ) as string;
+    expect(pathOf('invite')).toBe('invites');
+    expect(pathOf('resendInvite')).toBe('invites/:id/resend');
+    expect(pathOf('cancelInvite')).toBe('invites/:id');
+    expect(pathOf('sessions')).toBe(':id/sessions');
+    expect(pathOf('revokeSession')).toBe(':id/sessions/:sessionId');
+  });
+
+  it('delegates resend and cancel of an invite', async () => {
+    await controller.resendInvite(currentUser, 'm1');
+    expect(teamService.resendInvite).toHaveBeenCalledWith(currentUser, 'm1');
+    await controller.cancelInvite(currentUser, 'm1');
+    expect(teamService.cancelInvite).toHaveBeenCalledWith(currentUser, 'm1');
+  });
+
+  it("delegates a member's sessions and sign-outs", async () => {
+    await expect(controller.sessions(currentUser, 'm1')).resolves.toEqual([
+      { id: 's1' },
+    ]);
+    await controller.revokeSession(currentUser, 'm1', 's1');
+    expect(teamService.revokeSession).toHaveBeenCalledWith(
+      currentUser,
+      'm1',
+      's1',
+    );
+    await expect(
+      controller.revokeAllSessions(currentUser, 'm1'),
+    ).resolves.toEqual({ revoked: 2 });
   });
 });

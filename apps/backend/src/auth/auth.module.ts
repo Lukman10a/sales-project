@@ -10,6 +10,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { InviteAcceptController } from './invite-accept.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { UsersRepository } from './users.repository';
 import { TeamMemberRepository } from './team-members.repository';
@@ -84,13 +85,14 @@ import {
       inject: [ConfigService],
     },
   ],
-  controllers: [AuthController, TwoFactorController],
+  controllers: [AuthController, TwoFactorController, InviteAcceptController],
   exports: [
     AuthService,
     JwtModule,
     UsersRepository,
     SessionsService,
     PrincipalService,
+    AuthTokensService,
   ],
 })
 export class AuthModule {}

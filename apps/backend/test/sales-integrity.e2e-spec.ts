@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import type { Mailer, MailMessage } from '../src/mail/mailer';
+import { InboxMailer, STAFF_PASSWORD, inviteToken } from './invites';
 import { InventoryItem } from '../src/entities/inventory-item.entity';
 import { Sale } from '../src/entities/sale.entity';
 
@@ -35,12 +35,6 @@ const cookieHeader = (jar: Jar) =>
     .map(([k, v]) => `${k}=${v}`)
     .join('; ');
 
-class NullMailer implements Mailer {
-  send(_message: MailMessage) {
-    return Promise.resolve();
-  }
-}
-
 interface SaleBody {
   id: string;
   receiptNumber: number;
@@ -56,6 +50,7 @@ interface SaleBody {
 suite('Sales integrity (e2e, real Postgres)', () => {
   jest.setTimeout(120_000);
   let app: INestApplication<App>;
+  const mailer = new InboxMailer();
   let db: DataSource;
   let seq = 0;
   let ipSeq = 0;
@@ -75,7 +70,7 @@ suite('Sales integrity (e2e, real Postgres)', () => {
     /* eslint-enable @typescript-eslint/no-require-imports */
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MAILER)
-      .useValue(new NullMailer())
+      .useValue(mailer)
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -304,13 +299,17 @@ suite('Sales integrity (e2e, real Postgres)', () => {
     ]);
 
     const invite = (
-      await call('POST', '/team', a.jar)
+      await call('POST', '/staff/invites', a.jar)
         .send({ email: email(), name: 'Kemi Cashier', role: 'cashier' })
         .expect(201)
-    ).body as { email: string; temporaryPassword: string };
+    ).body as { email: string };
     const cashier = cookiesOf(
-      await call('POST', '/auth/login', {})
-        .send({ email: invite.email, password: invite.temporaryPassword })
+      await call('POST', '/staff/invites/accept', {})
+        .send({
+          token: inviteToken(mailer, invite.email),
+          name: 'Kemi Cashier',
+          password: STAFF_PASSWORD,
+        })
         .expect(200),
     );
     const theirs = (await call('GET', '/sales/held', cashier).expect(200))

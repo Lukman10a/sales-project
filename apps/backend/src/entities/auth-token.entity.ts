@@ -6,9 +6,10 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-export type AuthTokenPurpose = 'verify_email' | 'reset_password';
+export type AuthTokenPurpose =
+  'verify_email' | 'reset_password' | 'staff_invite';
 
-/** Single-use, short-lived email tokens. Only the SHA-256 hash is stored. */
+/** Single-use email tokens (staff invites live 7 days, the rest 30 minutes). Only the SHA-256 hash is stored. */
 @Entity('auth_tokens')
 @Index(['userId', 'purpose'])
 export class AuthToken {

@@ -25,7 +25,7 @@ import type { CurrentUserPayload } from '../common';
 import { REFRESH_COOKIE, parseCookies } from '../common/http/cookies';
 import {
   clearSessionCookies,
-  durationMs,
+  cookieSettingsFrom,
   writeSessionCookies,
   type CookieSettings,
   type SessionCookies,
@@ -66,13 +66,7 @@ export class AuthController {
     private accountService: AccountService,
     config: ConfigService,
   ) {
-    this.cookies = {
-      domain: config.get<string>('COOKIE_DOMAIN'),
-      accessMaxAgeMs: durationMs(
-        config.get<string>('JWT_EXPIRES_IN'),
-        15 * 60_000,
-      ),
-    };
+    this.cookies = cookieSettingsFrom(config);
   }
 
   /** POST /auth/register → 201 { message, user } + session cookies */

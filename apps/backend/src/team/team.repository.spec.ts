@@ -1,5 +1,5 @@
 import { TeamRepository } from './team.repository';
-import type { EntityManager } from 'typeorm';
+import { IsNull, type EntityManager } from 'typeorm';
 import { TeamMember } from '../entities/team-member.entity';
 import { User } from '../entities/user.entity';
 import { TenantMismatchError } from '../common/tenancy/assert-tenant';
@@ -15,6 +15,8 @@ describe('TeamRepository', () => {
     save: jest.fn((e: unknown) => Promise.resolve(e)),
     remove: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
+    query: jest.fn(),
   };
 
   beforeEach(() => {
@@ -152,7 +154,7 @@ describe('TeamRepository', () => {
       });
     });
 
-    it('omits role and status filters when not provided', async () => {
+    it('hides removed members; omits role and status filters when not provided', async () => {
       const qb = {
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
@@ -170,7 +172,8 @@ describe('TeamRepository', () => {
       expect(qb.where).toHaveBeenCalledWith('team.businessId = :businessId', {
         businessId: 'b1',
       });
-      expect(qb.andWhere).not.toHaveBeenCalled();
+      expect(qb.andWhere).toHaveBeenCalledTimes(1);
+      expect(qb.andWhere).toHaveBeenCalledWith('team.removedAt IS NULL');
     });
 
     it('joins the user email and surfaces it on each member', async () => {
@@ -210,7 +213,7 @@ describe('TeamRepository', () => {
   });
 
   describe('findById', () => {
-    it('queries a member by id within the business', async () => {
+    it('finds a current (not removed) member by id within the business', async () => {
       const member = { id: 'm1', businessId: 'b1' } as TeamMember;
       const findOne = jest
         .spyOn(repository, 'findOne')
@@ -218,7 +221,15 @@ describe('TeamRepository', () => {
 
       await expect(repository.findById('b1', 'm1')).resolves.toBe(member);
       expect(findOne).toHaveBeenCalledWith({
-        where: { id: 'm1', businessId: 'b1' },
+        where: { id: 'm1', businessId: 'b1', removedAt: IsNull() },
+      });
+    });
+
+    it("findByUser finds a login's member row, removed or not", async () => {
+      const findOne = jest.spyOn(repository, 'findOne').mockResolvedValue(null);
+      await repository.findByUser('b1', 'u2');
+      expect(findOne).toHaveBeenCalledWith({
+        where: { userId: 'u2', businessId: 'b1' },
       });
     });
   });
@@ -254,19 +265,55 @@ describe('TeamRepository', () => {
     });
   });
 
-  describe('removeMember', () => {
-    it('removes a member of the business', async () => {
-      const member = { id: 'm1', businessId: 'b1' } as TeamMember;
-      await repository.removeMember('b1', member);
-      expect(managerMock.remove).toHaveBeenCalledWith(member);
+  describe('deleteInvited', () => {
+    it('deletes the pending member and their unused login, scoped to the business', async () => {
+      const member = { id: 'm1', businessId: 'b1', userId: 'u2' } as TeamMember;
+      await repository.deleteInvited('b1', member);
+      expect(managerMock.delete).toHaveBeenNthCalledWith(1, TeamMember, {
+        id: 'm1',
+        businessId: 'b1',
+      });
+      expect(managerMock.delete).toHaveBeenNthCalledWith(2, User, {
+        id: 'u2',
+        businessId: 'b1',
+        status: 'invited',
+      });
     });
 
     it("refuses another business's member", async () => {
       const member = { id: 'm1', businessId: 'b2' } as TeamMember;
-      await expect(repository.removeMember('b1', member)).rejects.toThrow(
+      await expect(repository.deleteInvited('b1', member)).rejects.toThrow(
         TenantMismatchError,
       );
-      expect(managerMock.remove).not.toHaveBeenCalled();
+      expect(managerMock.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('daySales', () => {
+    it('sums completed sales per seller in naira', async () => {
+      managerMock.query.mockResolvedValue([
+        { soldBy: 'u2', count: '3', total: '450050' },
+      ]);
+      const result = await repository.daySales(
+        'b1',
+        ['u2', 'u3'],
+        '2026-12-18',
+      );
+      expect(result.get('u2')).toEqual({ count: 3, total: 4500.5 });
+      expect(result.has('u3')).toBe(false);
+      const [sql, params] = managerMock.query.mock.calls[0] as [
+        string,
+        unknown[],
+      ];
+      expect(sql).toContain('"businessId" = $1');
+      expect(params).toEqual(['b1', '2026-12-18', ['u2', 'u3']]);
+    });
+
+    it('skips the query when there is nobody to look up', async () => {
+      await expect(
+        repository.daySales('b1', [], '2026-12-18'),
+      ).resolves.toEqual(new Map());
+      expect(managerMock.query).not.toHaveBeenCalled();
     });
   });
 });

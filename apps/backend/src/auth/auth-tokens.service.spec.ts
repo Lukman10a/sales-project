@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { AUTH_TOKEN_TTL_MS, AuthTokensService } from './auth-tokens.service';
+import {
+  AUTH_TOKEN_TTL_MS,
+  AuthTokensService,
+  INVITE_TOKEN_TTL_MS,
+} from './auth-tokens.service';
 import type { AuthTokensRepository } from './auth-tokens.repository';
 import { hashToken } from './sessions.service';
 import type { AuthToken } from '../entities/auth-token.entity';
@@ -38,6 +42,21 @@ describe('AuthTokensService', () => {
       AUTH_TOKEN_TTL_MS + 1000,
     );
     expect(raw).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('issues staff invites with a 7-day expiry', async () => {
+    const before = Date.now();
+    await service.issue('u1', 'staff_invite', INVITE_TOKEN_TTL_MS);
+    const saved = (repo.save.mock.calls as unknown[][])[0][0] as AuthToken;
+    expect(saved.purpose).toBe('staff_invite');
+    expect(saved.expiresAt.getTime() - before).toBeGreaterThanOrEqual(
+      7 * 24 * 60 * 60_000 - 1000,
+    );
+  });
+
+  it('revokes unused tokens of a purpose', async () => {
+    await service.revoke('u1', 'staff_invite');
+    expect(repo.invalidate).toHaveBeenCalledWith('u1', 'staff_invite');
   });
 
   it('returns the owner of a live token', async () => {

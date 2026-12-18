@@ -35,6 +35,19 @@ export function durationMs(value: string | undefined, fallbackMs: number) {
   return Number(match[1]) * (match[2] ? UNITS[match[2]] : 1000);
 }
 
+/** Cookie settings from config, shared by every controller that signs in. */
+export function cookieSettingsFrom(config: {
+  get<T = string>(key: string): T | undefined;
+}): CookieSettings {
+  return {
+    domain: config.get<string>('COOKIE_DOMAIN'),
+    accessMaxAgeMs: durationMs(
+      config.get<string>('JWT_EXPIRES_IN'),
+      15 * 60_000,
+    ),
+  };
+}
+
 const BASE: CookieOptions = { secure: true, sameSite: 'lax' };
 
 // `__Host-` cookies must be host-only with path '/', so no domain here.

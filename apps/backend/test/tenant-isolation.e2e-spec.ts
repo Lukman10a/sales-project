@@ -6,7 +6,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import type { Mailer, MailMessage } from '../src/mail/mailer';
+import { InboxMailer, STAFF_PASSWORD, inviteToken } from './invites';
 import { Notification } from '../src/entities/notification.entity';
 
 // Tenant isolation end to end (T33): business B calls every route that takes
@@ -36,12 +36,6 @@ const cookieHeader = (jar: Jar) =>
   Object.entries(jar)
     .map(([k, v]) => `${k}=${v}`)
     .join('; ');
-
-class NullMailer implements Mailer {
-  send(_message: MailMessage) {
-    return Promise.resolve();
-  }
-}
 
 interface Route {
   method: string;
@@ -88,6 +82,7 @@ function routesOf(app: INestApplication): Route[] {
 suite('Tenant isolation (e2e, real Postgres)', () => {
   jest.setTimeout(60_000);
   let app: INestApplication<App>;
+  const mailer = new InboxMailer();
   let db: DataSource;
   let seq = 0;
   let ipSeq = 0;
@@ -107,7 +102,7 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
     /* eslint-enable @typescript-eslint/no-require-imports */
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MAILER)
-      .useValue(new NullMailer())
+      .useValue(mailer)
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -196,15 +191,18 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
         })
         .expect(201),
     );
-    const invite = bodyOf<{
-      id: string;
-      email: string;
-      temporaryPassword: string;
-    }>(
-      await call('POST', '/team', a.jar)
+    const invite = bodyOf<{ id: string; email: string }>(
+      await call('POST', '/staff/invites', a.jar)
         .send({ email: email(), name: 'Kelechi Musa', role: 'cashier' })
         .expect(201),
     );
+    await call('POST', '/staff/invites/accept', {})
+      .send({
+        token: inviteToken(mailer, invite.email),
+        name: 'Kelechi Musa',
+        password: STAFF_PASSWORD,
+      })
+      .expect(200);
     const notification = await db.getRepository(Notification).save({
       businessId: a.id,
       userId: a.id,
@@ -232,7 +230,8 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
         '/sales/:id': sale.id,
         '/sales/held/:id': held.id,
         '/reports/:id': report.id,
-        '/team/:id': invite.id,
+        '/staff/invites/:id': invite.id,
+        '/staff/:id': invite.id,
         '/notifications/:id': notification.id,
         '/insights/:id': insights[0].id,
         '/auth/sessions/:id': sessions[0].id,
@@ -251,8 +250,9 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
     'POST /inventory/:id/restock': { quantity: 1 },
     'POST /inventory/:id/adjust': { delta: -1, reason: 'test' },
     'PATCH /sales/:id/refund': { refundReason: 'test' },
-    'PATCH /team/:id': { department: 'Front' },
-    'PATCH /team/:id/permissions': { permissions: ['sales.record'] },
+    'PATCH /staff/:id': { department: 'Front' },
+    'PATCH /staff/:id/permissions': { permissions: ['sales.record'] },
+    'POST /staff/invites/:id/resend': undefined,
     'PATCH /notifications/:id/read': undefined,
     'PATCH /expenses/:id': { amount: 1 },
   };
@@ -276,7 +276,10 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
         unmapped.push(key);
         continue;
       }
-      const path = route.path.replace(':id', ids[prefix]);
+      // Any second param (e.g. :sessionId) gets a well-formed stranger id.
+      const path = route.path
+        .replace(':id', ids[prefix])
+        .replace(/:\w+/g, '00000000-0000-4000-8000-000000000000');
       const req = call(route.method, path, b.jar);
       const res = await (BODIES[key] ? req.send(BODIES[key]) : req);
       if (res.status !== 404) leaks.push(`${key} -> ${res.status}`);
@@ -299,7 +302,7 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
       await call('GET', '/sales/held', a.jar).expect(200),
     );
     expect(heldNow.map((h) => h.id)).toContain(held.id);
-    await call('GET', `/team/${ids['/team/:id']}`, a.jar).expect(200);
+    await call('GET', `/staff/${ids['/staff/:id']}`, a.jar).expect(200);
     await call('GET', '/auth/me', a.jar).expect(200);
     const expenseNow = bodyOf<{ amount: number }>(
       await call('GET', `/expenses/${ids['/expenses/:id']}`, a.jar).expect(200),
@@ -384,7 +387,7 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
     expect(edit?.after?.amount).toBe(16000);
 
     // A cashier holds neither expenses.manage nor reports.view_profit.
-    const cashier = await signIn(invite.email, invite.temporaryPassword);
+    const cashier = await signIn(invite.email, STAFF_PASSWORD);
     await call('GET', '/expenses', cashier).expect(403);
     await call(
       'GET',
@@ -396,7 +399,7 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
       .expect(403);
 
     // Granting the permission lets them in on the next request.
-    await call('PATCH', `/team/${invite.id}/permissions`, a.jar)
+    await call('PATCH', `/staff/${invite.id}/permissions`, a.jar)
       .send({ permissions: ['sales.record', 'expenses.manage'] })
       .expect(200);
     await call('POST', '/expenses', cashier)
@@ -406,7 +409,7 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
 
   it('applies a permission change on the very next request', async () => {
     const { a, invite, ids } = await businessWithData();
-    const cashier = await signIn(invite.email, invite.temporaryPassword);
+    const cashier = await signIn(invite.email, STAFF_PASSWORD);
     const me = bodyOf<{ role: string; permissions: string[] }>(
       await call('GET', '/auth/me', cashier).expect(200),
     );
@@ -421,16 +424,16 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
       .send({ refundReason: 'test' })
       .expect(403);
     await call('GET', '/reports', cashier).expect(403);
-    await call('GET', '/team', cashier).expect(403);
+    await call('GET', '/staff', cashier).expect(403);
 
     // Revoke selling: the same access token is refused straight away.
-    await call('PATCH', `/team/${invite.id}/permissions`, a.jar)
+    await call('PATCH', `/staff/${invite.id}/permissions`, a.jar)
       .send({ permissions: [] })
       .expect(200);
     await call('GET', '/sales', cashier).expect(403);
 
     // Grant it back with a discount allowance.
-    await call('PATCH', `/team/${invite.id}/permissions`, a.jar)
+    await call('PATCH', `/staff/${invite.id}/permissions`, a.jar)
       .send({
         permissions: ['sales.record', 'sales.discount'],
         maxDiscountPercent: 5,
@@ -447,7 +450,7 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
     await sell(6).expect(403);
 
     // Deactivate: every request is refused, including a token refresh.
-    await call('PATCH', `/team/${invite.id}`, a.jar)
+    await call('PATCH', `/staff/${invite.id}`, a.jar)
       .send({ status: 'inactive' })
       .expect(200);
     await call('GET', '/auth/me', cashier).expect(401);
@@ -457,18 +460,18 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
   it('keeps staff from changing their own access', async () => {
     const { a, invite } = await businessWithData();
     // Promote to manager with staff.manage, then try to self-escalate.
-    await call('PATCH', `/team/${invite.id}`, a.jar)
+    await call('PATCH', `/staff/${invite.id}`, a.jar)
       .send({ role: 'manager' })
       .expect(200);
-    await call('PATCH', `/team/${invite.id}/permissions`, a.jar)
+    await call('PATCH', `/staff/${invite.id}/permissions`, a.jar)
       .send({ permissions: ['sales.record', 'staff.manage'] })
       .expect(200);
-    const manager = await signIn(invite.email, invite.temporaryPassword);
+    const manager = await signIn(invite.email, STAFF_PASSWORD);
 
-    await call('PATCH', `/team/${invite.id}/permissions`, manager)
+    await call('PATCH', `/staff/${invite.id}/permissions`, manager)
       .send({ permissions: ['sales.record', 'staff.manage', 'billing.manage'] })
       .expect(403);
-    await call('POST', '/team', manager)
+    await call('POST', '/staff/invites', manager)
       .send({
         email: email(),
         name: 'New Hire',
@@ -476,7 +479,7 @@ suite('Tenant isolation (e2e, real Postgres)', () => {
         permissions: ['reports.view_profit'],
       })
       .expect(403);
-    await call('POST', '/team', manager)
+    await call('POST', '/staff/invites', manager)
       .send({ email: email(), name: 'New Hire', role: 'cashier' })
       .expect(201);
   });

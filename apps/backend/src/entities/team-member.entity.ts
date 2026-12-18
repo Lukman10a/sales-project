@@ -51,6 +51,13 @@ export class TeamMember {
   @Column({ type: 'date' })
   joinedDate!: Date;
 
+  /**
+   * Set when the member is removed. The row stays so their sales and audit
+   * history keep a name; a removed member holds no seat and cannot sign in.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  removedAt!: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

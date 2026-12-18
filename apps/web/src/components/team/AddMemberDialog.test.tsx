@@ -51,7 +51,7 @@ describe("AddMemberDialog", () => {
     expect(await screen.findByText("Investor")).toBeInTheDocument();
   });
 
-  it("shows the one-time temporary password in the confirmation view", () => {
+  it("confirms the emailed invite without showing any password", () => {
     renderDialog({
       invitedCredentials: {
         id: "m1",
@@ -59,14 +59,16 @@ describe("AddMemberDialog", () => {
         name: "Jane Doe",
         role: "manager",
         status: "invited",
-        message: "Invitation created",
-        temporaryPassword: "a1b2c3d4e5f60718",
+        message: "Invitation sent",
+        inviteExpiresAt: "2026-12-25T10:00:00.000Z",
       },
     });
 
-    expect(screen.getByText("a1b2c3d4e5f60718")).toBeInTheDocument();
-    expect(
-      screen.getByText(/share this temporary password/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Invite sent")).toBeInTheDocument();
+    expect(screen.getByText(/Jane Doe \(jane@luxa.com\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/password/i)).toHaveTextContent(
+      /choose their password/i,
+    );
+    expect(screen.queryByText(/temporary/i)).not.toBeInTheDocument();
   });
 });

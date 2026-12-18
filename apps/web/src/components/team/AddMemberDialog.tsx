@@ -19,8 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Copy, Check } from "lucide-react";
-import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { TeamMember, TeamRole, Permission } from "@/types/teamTypes";
 import { rolePermissions, permissionDescriptions } from "@/data/team";
@@ -34,7 +32,7 @@ interface AddMemberDialogProps {
   onPermissionToggle: (permission: Permission) => void;
   onAdd: () => void;
   onClose: () => void;
-  /** Set after a successful invite to render the one-time credentials view. */
+  /** Set after a successful invite to show the 'invite sent' view. */
   invitedCredentials?: InviteResult | null;
 }
 
@@ -49,54 +47,24 @@ export default function AddMemberDialog({
   invitedCredentials,
 }: AddMemberDialogProps) {
   const { t } = useLanguage();
-  const [copied, setCopied] = useState(false);
-
-  const handleCopyPassword = () => {
-    if (!invitedCredentials) return;
-    navigator.clipboard?.writeText(invitedCredentials.temporaryPassword);
-    setCopied(true);
-  };
-
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         {invitedCredentials ? (
           <>
             <DialogHeader>
-              <DialogTitle>{t("Invitation Created")}</DialogTitle>
+              <DialogTitle>{t("Invite sent")}</DialogTitle>
               <DialogDescription>
                 {t(
-                  "Share this temporary password with the invited member. It will not be shown again.",
+                  "We emailed them a link to choose their password and sign in. It works for 7 days.",
                 )}
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-4 py-2">
-              <div className="grid gap-1">
-                <Label>{t("Invited member")}</Label>
-                <p className="text-sm text-foreground font-medium">
-                  {invitedCredentials.name} ({invitedCredentials.email})
-                </p>
-              </div>
-              <div className="grid gap-1">
-                <Label>{t("Temporary password")}</Label>
-                <div className="flex items-center gap-2">
-                  <code className="flex-1 rounded-lg border bg-muted/30 px-3 py-2 text-sm font-mono">
-                    {invitedCredentials.temporaryPassword}
-                  </code>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={handleCopyPassword}
-                    aria-label={t("Copy temporary password")}
-                  >
-                    {copied ? (
-                      <Check className="w-4 h-4" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                  </Button>
-                </div>
-              </div>
+            <div className="grid gap-1 py-2">
+              <Label>{t("Invited member")}</Label>
+              <p className="text-sm text-foreground font-medium">
+                {invitedCredentials.name} ({invitedCredentials.email})
+              </p>
             </div>
             <DialogFooter>
               <Button onClick={onClose}>{t("Done")}</Button>

@@ -58,11 +58,21 @@ describe('mail templates', () => {
     expect(m.text).toContain('https://app.luxa.app/auth/forgot-password');
   });
 
-  it('invites staff without their temporary password', () => {
-    const m = staffInviteMail('k@b.co', 'Kemi', 'Ada Stores', 'Ada', app);
-    expect(m.subject).toBe('You have been added to Ada Stores on LUXA');
-    expect(m.text).toContain('https://app.luxa.app/auth/login');
-    expect(m.text).toContain('temporary password Ada gives you');
+  it('invites staff with a 7-day accept link and no password', () => {
+    const m = staffInviteMail(
+      'k@b.co',
+      'Kemi',
+      'Ada Stores',
+      'Ada',
+      app,
+      'tok_123',
+    );
+    expect(m.subject).toBe('Ada invited you to Ada Stores on LUXA');
+    expect(m.text).toContain(
+      'https://app.luxa.app/auth/accept-invite?token=tok_123',
+    );
+    expect(m.text).toContain('expires in 7 days');
+    expect(m.text).not.toMatch(/temporary password/i);
   });
 
   it('describes a new-device sign-in in Lagos time', () => {
@@ -109,7 +119,7 @@ describe('mail templates', () => {
     expect(escapeHtml(`<b a="x">'&`)).toBe(
       '&lt;b a=&quot;x&quot;&gt;&#39;&amp;',
     );
-    const m = staffInviteMail('k@b.co', '<script>', 'A&B', 'Ada', app);
+    const m = staffInviteMail('k@b.co', '<script>', 'A&B', 'Ada', app, 't');
     expect(m.html).not.toContain('<script>');
     expect(m.html).toContain('A&amp;B');
     expect(

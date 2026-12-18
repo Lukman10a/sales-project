@@ -11,7 +11,8 @@ import { TeamActivityService } from './team-activity.service';
 import { QueryActivityDtoSchema } from './dto/query-activity.dto';
 import type { QueryActivityDto } from './dto/query-activity.dto';
 
-@Controller('team')
+/** GET /staff/activity. Registered before TeamController's /staff/:id. */
+@Controller('staff')
 export class TeamActivityController {
   constructor(private readonly activityService: TeamActivityService) {}
 

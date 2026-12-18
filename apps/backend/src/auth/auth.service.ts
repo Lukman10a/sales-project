@@ -30,8 +30,11 @@ import { TwoFactorService } from './two-factor/two-factor.service';
 import { AuditService, actorOf, businessOf } from '../audit/audit.service';
 import { TransactionRunner } from '../common/transactions/transactions';
 import { PrincipalService } from './principal.service';
+import { AuthTokensService } from './auth-tokens.service';
+import { TeamMemberRepository } from './team-members.repository';
 
 const INVALID_CREDENTIALS = 'Invalid credentials';
+const INVALID_INVITE = 'This invite link is invalid or has expired';
 
 /** Audience of the short-lived token between password and 2FA code. */
 export const MFA_CHALLENGE_AUDIENCE = 'luxa:mfa-challenge';
@@ -74,6 +77,8 @@ export class AuthService {
     private twoFactorService: TwoFactorService,
     private principals: PrincipalService,
     private billing: BillingService,
+    private tokens: AuthTokensService,
+    private members: TeamMemberRepository,
   ) {}
 
   async register(registerDto: RegisterDto, ctx: ClientContext = {}) {
@@ -169,6 +174,70 @@ export class AuthService {
     return {
       user: await this.toUserResponse(user),
       session: await this.signIn(user, ctx, remember, 'password'),
+    };
+  }
+
+  /**
+   * Accepts a staff invite link (T41): the invitee chooses their name and
+   * password, becomes an active member and is signed in. Passwords are never
+   * emailed or returned; the link itself proves the address.
+   */
+  async acceptInvite(
+    token: string,
+    name: string,
+    password: string,
+    ctx: ClientContext = {},
+  ) {
+    const userId = await this.tokens
+      .consume(token, 'staff_invite')
+      .catch(() => {
+        throw new BadRequestException(INVALID_INVITE);
+      });
+    const user = await this.usersRepository.findById(userId);
+    const member = user?.businessId
+      ? await this.members.findByBusinessAndUser(user.businessId, user.id)
+      : null;
+    if (
+      !user ||
+      !member ||
+      user.status !== 'invited' ||
+      member.status !== 'invited' ||
+      member.removedAt
+    ) {
+      throw new BadRequestException(INVALID_INVITE);
+    }
+
+    const fullName = name.trim().replace(/\s+/g, ' ');
+    const [firstName, ...rest] = fullName.split(' ');
+    const now = new Date();
+    user.password = await hashPassword(password);
+    user.firstName = firstName;
+    user.lastName = rest.join(' ');
+    user.status = 'active';
+    user.emailVerifiedAt = user.emailVerifiedAt ?? now;
+    user.failedLoginAttempts = 0;
+    user.lockedUntil = null;
+    user.lastLogin = now;
+    member.name = fullName;
+    member.status = 'active';
+
+    await this.transactions.run(async () => {
+      await this.usersRepository.save(user);
+      await this.members.save(member);
+      await this.audit.record({
+        businessId: businessOf(user),
+        actor: actorOf(user),
+        action: 'staff.joined',
+        entityType: 'team_member',
+        entityId: member.id,
+        after: { name: member.name, role: member.role },
+        context: ctx,
+      });
+    });
+
+    return {
+      user: await this.toUserResponse(user),
+      session: await this.signIn(user, ctx, false, 'invite'),
     };
   }
 

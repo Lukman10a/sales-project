@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { TransactionalRepository } from '../common/transactions/transactions';
 import { TeamMember } from '../entities/team-member.entity';
 
+/** Joins the surrounding unit of work, like the other auth repositories. */
 @Injectable()
-export class TeamMemberRepository extends Repository<TeamMember> {
+export class TeamMemberRepository extends TransactionalRepository<TeamMember> {
   constructor(@InjectDataSource() dataSource: DataSource) {
     super(TeamMember, dataSource.createEntityManager());
   }

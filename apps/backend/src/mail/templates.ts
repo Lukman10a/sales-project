@@ -126,30 +126,36 @@ export function suspiciousSignInMail(
 }
 
 /** A new staff member was added. The temporary password is never emailed. */
+/**
+ * A staff invite (T41): a single-use link, open for 7 days, where the
+ * invitee chooses their own password. No password is ever in this email.
+ */
 export function staffInviteMail(
   to: string,
   name: string,
   businessName: string,
   invitedBy: string,
   frontendUrl: string,
+  token: string,
 ): MailMessage {
   return compose(
     to,
     'staff-invite',
-    `You have been added to ${businessName} on LUXA`,
+    `${invitedBy} invited you to ${businessName} on LUXA`,
     {
-      preview: `${invitedBy} added you to ${businessName}.`,
+      preview: `Join ${businessName} on LUXA. The link works for 7 days.`,
       heading: `Join ${businessName} on LUXA`,
       paragraphs: [
         `Hi ${name},`,
-        `${invitedBy} added you to ${businessName}'s team on LUXA, where the shop records its sales and stock.`,
-        `Sign in with this email address and the temporary password ${invitedBy} gives you. You will choose your own password after.`,
+        `${invitedBy} invited you to ${businessName}'s team on LUXA, where the shop records its sales and stock.`,
+        'Open the link below to choose your password and sign in. It works once and expires in 7 days.',
       ],
       action: {
-        label: 'Sign in to LUXA',
-        href: page(frontendUrl, '/auth/login'),
+        label: 'Accept invite',
+        href: withToken(frontendUrl, '/auth/accept-invite', token),
       },
-      footnote: 'If you were not expecting this, you can ignore this email.',
+      footnote:
+        'If you were not expecting this, you can ignore this email and nothing will happen.',
     },
   );
 }

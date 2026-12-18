@@ -87,6 +87,21 @@ describe('PrincipalService', () => {
     await expect(service.resolve('c1', 'o1')).resolves.toBeNull();
   });
 
+  it('refuses pending invitees and removed members', async () => {
+    findByBusinessAndUser.mockResolvedValueOnce({
+      ...member,
+      status: 'invited',
+    });
+    await expect(service.resolve('c1', 'o1')).resolves.toBeNull();
+    findByBusinessAndUser.mockResolvedValueOnce({
+      ...member,
+      removedAt: new Date(),
+    });
+    await expect(service.resolve('c1', 'o1')).resolves.toBeNull();
+    findById.mockResolvedValueOnce({ ...cashierUser, status: 'invited' });
+    await expect(service.resolve('c1', 'o1')).resolves.toBeNull();
+  });
+
   it('caches until invalidated', async () => {
     await service.resolve('c1', 'o1');
     findByBusinessAndUser.mockResolvedValue({
